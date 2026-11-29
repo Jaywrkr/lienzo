@@ -382,6 +382,13 @@ html,body{overflow:clip}
 .est #set .scn{display:flex;height:38px;align-items:center;justify-content:center;gap:10px;border:1.5px dashed var(--mute);color:var(--ink);font-size:10px;letter-spacing:.14em}.est #set .scn span{font-size:16px}.est #set .scn em{font-style:normal}
 .est #set .scl{flex-direction:column;overflow:visible}
 .est #set .sc{flex:none;width:100%;box-sizing:border-box;padding:9px}
+#set .seth b{font-weight:400}#set .seth b.x{color:var(--hot)}
+#set .sco-b{display:flex;align-items:center;justify-content:center;gap:8px;border:1.5px solid var(--line);color:var(--ink);font-size:10px;letter-spacing:.14em}#set .sco-b em{font-style:normal}
+.app:not(.est) #set .sco-b{flex:0 0 34px}.app:not(.est) #set .sco-b em{display:none}.est #set .sco-b{height:30px}
+#set .tr{display:flex;align-items:center;gap:3px}#set .tr i{width:7px;height:7px;display:block;background:var(--ink)}#set .tr i.x{background:var(--hot)}#set .tr button{height:18px;padding:0 6px;border:1px solid var(--hot);color:var(--hot);font-size:8.5px;letter-spacing:.08em}
+.est #set .tr{height:16px;padding-left:10px}.est #set .tr button{margin-left:auto}
+.app:not(.est) #set .tr{flex-direction:column;justify-content:center;gap:2px;flex:0 0 auto}.app:not(.est) #set .tr button{font-size:0;width:16px;padding:0}.app:not(.est) #set .tr button::after{content:'+';font-size:11px}
+#set .scl{counter-reset:s}#set .sc b::before{counter-increment:s;content:counter(s) ' ';color:var(--mute)}
 #rx .rxm{display:grid;grid-template-columns:14px minmax(0,1fr);gap:3px 8px;align-items:center}
 #rx .rxgl{display:flex;color:var(--ink)}#rx .rxrow{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:1px}#rx .rxrow i{height:10px;display:block}#rx .rxrow i.x{background:var(--hot)}
 #rx .rxhz{display:flex;justify-content:space-between;padding-left:22px;font-size:8px;color:var(--mute)}

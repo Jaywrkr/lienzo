@@ -1,6 +1,7 @@
 # Pendientes
 
-1. **Probar la mezcla de oído** (v97): cortes, filtro, rampa de tempo, AYUDA. Ajustar curvas si algo suena brusco.
+1. Hecho v104: rueda del set y ORDENAR. Sigue: copiloto de transición en TOCAR, cadena de set automática, exportar a Ableton.
+2. **Probar la mezcla de oído** (v97): cortes, filtro, rampa de tempo, AYUDA. Ajustar curvas si algo suena brusco.
    - Hecho v98: MiniLab con APRENDER y SIGUIENTE por deck. Hecho v100: pre-escucha. Idea: cadena de set automática entre canciones.
    - Hoy los dos decks comparten el suelo (patrones de batería) y el tono de la que MANDA; con AYUDA el tempo y el tono van hacia ella.
    - VISUALES: después.

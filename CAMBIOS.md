@@ -1,5 +1,6 @@
 # Cambios
 
+- **v104** · Rueda del set: ORDENAR con curva de energía, tono y tempo; FLUIDEZ del set; signos de transición; RUEDA EN EL MAPA (ángulo = tono, afuera = energía); + PUENTE entre canciones lejanas.
 - **v103** · Navegar como Figma/TouchDesigner: rueda = zoom donde apuntas, trackpad mueve y pellizco acerca, espacio o botón del medio arrastran, un dedo en el vacío mueve en el celular, doble toque entra a la canción, barra de zoom.
 - **v102** · Rediseño con signos: SET de canciones (sellos con tempo, tono, energía y salud), nueva canción con base en un toque, radiografía en signos, un solo acento naranja y ayuda sutil (?) con leyenda de signos.
 - **v101** · Radiografía de la canción (choques, tensión, ritmo, cambio, balance) con arreglos de un toque. Arreglo de fondo: dentro de un barrio el sonido depende de la posición dentro del barrio, no del lugar del mapa; el kick nuevo de cada canción cae en el tiempo.

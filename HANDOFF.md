@@ -1,6 +1,6 @@
 # Handoff
 
-- Estado: v103 en la rama `claude/navegar` (incluye v98 a v102).
+- Estado: v104 en la rama `claude/rueda` (incluye v98 a v103).
 - Se trabaja con parches sobre `src/main.js` y `src/engine.js`; `build.py` mete `src/main.js` en el lugar de `/*MAIN*/` de `src/page.html` (ya no se pega a mano).
 - Pruebas: abrir `public/` con un servidor local y usar `window.__lienzo` (API de prueba) desde Playwright, en celular (390×760) y compu (1280×800 / 1440×900).
 - Guardado: localStorage (claves `lienzo-*`) + nube: `api/canciones.js` (función de Vercel) guarda cada canción en Vercel Blob en `lienzo/<sha256 del código>/<id>.json`. El cliente usa un adaptador `nubeDB(code)` con la misma forma que el db del artefacto (collection/doc/set/delete). Código en localStorage `lienzo-codigo`. Necesita la variable `BLOB_READ_WRITE_TOKEN` (la pone Vercel al conectar el almacenamiento). Prueba local: servidor con `@vercel/blob` falso.
@@ -13,3 +13,4 @@
 - `loc(f)`: posición de sonido. Dentro de un barrio, el barrio es el lienzo (0..1 sobre su círculo). Lo usan brillo (xe), borde/espacio (edge), nivel/densidad (lvl, kOf) y tono por altura.
 - Rediseño (v102): `#set` (paintSet, setNueva, camVuela, setNombre) va arriba en celular y a la izquierda (dentro de #bib) en la compu. Ayuda: tabla `AYU` (selector, título, texto); `ayuPon()` marca con data-h y bloquea toques mientras está activa. Maqueta de referencia: artefacto Design "Lienzo · rediseño con signos".
 - Navegar (v103): bloque `NAVEGAR` (antes de barHit): `NAV.pan` mueve el mapa con botón del medio, espacio, modo MOVER (H) o un dedo en el vacío (táctil, se decide tras 9 px). Rueda: mouse = zoom, trackpad = mover, Ctrl/pellizco = zoom, Alt = tamaño de figura. Espacio: toque = PLAY (al soltar), mantener + arrastrar = mover. Prueba: `__lienzo.nav()`.
+- Rueda (v104): bloque `RUEDA DEL SET`. `setDatos(b)` → lugar en la rueda tipo Camelot (`a`), modo, bpm del suelo, energía. `setOrdenar(curva)` = 2-opt + cambios con 60 arranques; costo = salto de tono + % de tempo + energía fuera de la curva. `setRueda()` mueve cada canción entera (figuras escaladas con el barrio, suena igual). `setPuente(i)` busca el tono a un paso de las dos y el suelo con tempo intermedio. `MAPA.rueda` dibuja la guía.
