@@ -1,0 +1,9 @@
+# Cambios
+
+- **v95** · La app sale del artefacto de Claude y vive en Vercel: se instala en el celular y la compu, abre sin internet y el navegador no borra lo guardado.
+- **v94** · Barrios: zonas del mapa con un efecto propio.
+- **v93** · Sonidos con identidad: flautas con modelo físico, tambores con membrana, koto/kora, bandoneón, raspadores y voces más distintos.
+- **v92** · Estudio en la compu: biblioteca a la izquierda, figura a la derecha, escenas abajo.
+- **v91** · Mis sonidos (grabar sonidos propios) y celular en modo simple.
+- **v90** · Mapa (moverse y acercarse) y oído.
+- **v86–v89** · Máster, stems, toma con máster, canciones con nombre.
