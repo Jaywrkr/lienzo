@@ -1,6 +1,6 @@
 # Handoff
 
-- Estado: v105 en la rama `claude/copiloto` (incluye v98 a v104).
+- Estado: v106 en la rama `claude/ableton` (incluye v98 a v105).
 - Se trabaja con parches sobre `src/main.js` y `src/engine.js`; `build.py` mete `src/main.js` en el lugar de `/*MAIN*/` de `src/page.html` (ya no se pega a mano).
 - Pruebas: abrir `public/` con un servidor local y usar `window.__lienzo` (API de prueba) desde Playwright, en celular (390×760) y compu (1280×800 / 1440×900).
 - Guardado: localStorage (claves `lienzo-*`) + nube: `api/canciones.js` (función de Vercel) guarda cada canción en Vercel Blob en `lienzo/<sha256 del código>/<id>.json`. El cliente usa un adaptador `nubeDB(code)` con la misma forma que el db del artefacto (collection/doc/set/delete). Código en localStorage `lienzo-codigo`. Necesita la variable `BLOB_READ_WRITE_TOKEN` (la pone Vercel al conectar el almacenamiento). Prueba local: servidor con `@vercel/blob` falso.
@@ -15,3 +15,4 @@
 - Navegar (v103): bloque `NAVEGAR` (antes de barHit): `NAV.pan` mueve el mapa con botón del medio, espacio, modo MOVER (H) o un dedo en el vacío (táctil, se decide tras 9 px). Rueda: mouse = zoom, trackpad = mover, Ctrl/pellizco = zoom, Alt = tamaño de figura. Espacio: toque = PLAY (al soltar), mantener + arrastrar = mover. Prueba: `__lienzo.nav()`.
 - Rueda (v104): bloque `RUEDA DEL SET`. `setDatos(b)` → lugar en la rueda tipo Camelot (`a`), modo, bpm del suelo, energía. `setOrdenar(curva)` = 2-opt + cambios con 60 arranques; costo = salto de tono + % de tempo + energía fuera de la curva. `setRueda()` mueve cada canción entera (figuras escaladas con el barrio, suena igual). `setPuente(i)` busca el tono a un paso de las dos y el suelo con tempo intermedio. `MAPA.rueda` dibuja la guía.
 - Copiloto (v105): bloque `COPILOTO`. `cpPlan()` = largo (8/16/32 según dTono y dTempo) y banda a cortar (min de energía por banda entre decks: radiografía si existe, si no estimado por familia). `cpMezclar()` arranca en el 1 de la próxima frase; `cpTick()` (cada 250 ms) mueve el crossfader con el reloj de audio; `cpCompas()` maneja CADENA. Prueba: `__lienzo.cp()`.
+- Ableton (v106): botón `#recabl` en GRABAR → `LP.abl` + `loopWav(8)`; al terminar `stemsZip()` agrega `midiArchivo(g0, nb, nombre)` (MIDI tipo 1, 96 ppq; `plays(f,g)` da los golpes; batería en GM con `midiNota`; tonos = raíz del tono + `semi(degAt(compás))`).

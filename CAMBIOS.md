@@ -1,5 +1,6 @@
 # Cambios
 
+- **v106** · Exportar a Ableton: 8 compases de la canción en un ZIP con mezcla, stems y MIDI (una pista por figura, batería GM, tonos con la progresión), con instrucciones.
 - **v105** · Copiloto en TOCAR: plan de transición calculado (largo y banda a cortar), MEZCLAR ▸ la hace sola desde el 1 de la frase y CADENA arma el set completo.
 - **v104** · Rueda del set: ORDENAR con curva de energía, tono y tempo; FLUIDEZ del set; signos de transición; RUEDA EN EL MAPA (ángulo = tono, afuera = energía); + PUENTE entre canciones lejanas.
 - **v103** · Navegar como Figma/TouchDesigner: rueda = zoom donde apuntas, trackpad mueve y pellizco acerca, espacio o botón del medio arrastran, un dedo en el vacío mueve en el celular, doble toque entra a la canción, barra de zoom.
