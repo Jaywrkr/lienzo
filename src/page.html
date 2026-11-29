@@ -351,6 +351,33 @@ html,body{overflow:clip}
 #barp .bl{font-size:8px;letter-spacing:.14em;color:var(--mute);margin:6px 0 4px}
 #barp .bc{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
 #barp .bc button{height:30px;border:1px solid var(--line);color:var(--c);font-size:8.5px;letter-spacing:.04em;padding:0 2px}
+#barp #barnm{width:100%;height:32px;background:transparent;border:1px solid var(--line);color:var(--ink);font:inherit;font-size:12px;letter-spacing:.08em;padding:0 8px;border-radius:0;text-transform:uppercase}
+#barp #barnm::placeholder{color:var(--mute);text-transform:none}
+#barp .bl span,#mz label{color:var(--ink)}
+#barp input[type=range],#mz input[type=range]{width:100%;height:18px;accent-color:var(--ink);background:transparent}
+#uso{display:flex;flex-shrink:0}#uso button{height:36px;padding:0 9px;border:1px solid var(--line);color:var(--mute);font-size:10px;letter-spacing:.1em}#uso button+button{border-left:0}#uso button.on{color:var(--bg);background:var(--ink);border-color:var(--ink)}
+.cel #uso{display:none}
+#mz{position:absolute;left:0;right:0;bottom:0;z-index:7;display:none;flex-direction:column;gap:7px;padding:9px 10px 10px;background:rgba(11,11,10,.96);border-top:1px solid var(--line)}
+#mz.on{display:flex}
+#mz button{border:1px solid var(--line);color:var(--ink);font-size:10px;letter-spacing:.08em;height:30px;padding:0 8px;white-space:nowrap}
+#mz .mzh{display:flex;align-items:center;gap:6px}#mz .mzh span{flex:1;text-align:center;font-size:9px;letter-spacing:.14em;color:var(--mute)}
+#mz #mzay.on{border-color:var(--hot);color:var(--hot)}
+#mz .mzg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#mz .mzd{display:flex;flex-direction:column;gap:5px;border:1px solid var(--line);border-top:2px solid var(--c,var(--line));padding:6px;min-width:0}
+#mz .mzd.esp{border-style:dashed}
+#mz .mzn{text-align:left;border:0!important;padding:0!important;height:22px!important;color:var(--c,var(--ink))!important;overflow:hidden;text-overflow:ellipsis;font-size:11px!important}
+#mz .mzv{height:3px;background:var(--line)}#mz .mzv i{display:block;height:100%;background:var(--c,var(--ink));transition:width .1s}
+#mz .mzc{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}#mz .mzc button{padding:0 2px;font-size:8.5px;background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#mz .mzc button.off{background:transparent;color:var(--mute);border-color:var(--line);text-decoration:line-through}
+#mz .mzc button.auto{border-color:var(--hot);color:var(--hot);text-decoration:none}
+#mz label{display:grid;grid-template-columns:42px 1fr;align-items:center;font-size:8px;letter-spacing:.12em}
+#mz .mzw{font-size:8.5px;letter-spacing:.12em;color:var(--hot);min-height:11px}
+#mz .mzm{display:flex;align-items:center;gap:8px;font-size:10px;letter-spacing:.1em}#mz .mzm input{flex:1;height:26px}
+#mz .mzt{display:flex;align-items:center;justify-content:center;gap:8px}#mz .mzt span{min-width:120px;text-align:center;font-size:11px;letter-spacing:.1em}#mz .mzt button{width:40px}
+#mz .mzl{display:none;flex-wrap:wrap;gap:4px}#mz .mzl.on{display:flex}#mz .mzl button{color:var(--c)}
+.est #mz{position:static;border:0;padding:0;background:transparent}.est #mz .mzg{grid-template-columns:1fr}
+.est.tocar #insp>:not(#mz){display:none!important}
+
 #barp .bc button.on{border-color:var(--c);background:var(--c);color:var(--bg)}
 #barp .br{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:2px}
 #barp .br:last-child{grid-template-columns:1fr 1fr;margin-top:10px}
