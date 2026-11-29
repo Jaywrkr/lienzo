@@ -1,5 +1,6 @@
 # Cambios
 
+- **v99** · Escenas por canción: cada barrio tiene sus 8 escenas, viajan con la canción; CADENA y AUTO solo tocan la canción donde estás; en TOCAR cada deck dispara las suyas.
 - **v98** · MiniLab (o cualquier MIDI) en TOCAR: APRENDER une cada control de la mezcla con una perilla o pad. Botón SIGUIENTE por deck.
 - **v97** · Set de canciones: cada barrio es una canción (nombre, volumen, eco, suelo y tono). CREAR suena el barrio donde estás; TOCAR mezcla dos barrios con deck A/B, crossfader, cortes, filtro, tempo con rampa y AYUDA. Lo que entra espera el inicio de la frase. 24 barrios y 16 figuras por barrio.
 - **v96** · Sincronizar celular y compu con un código personal: las canciones se guardan solas en la nube (Vercel Blob) y la canción abierta se actualiza con lo hecho en el otro equipo.
