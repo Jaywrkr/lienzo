@@ -357,6 +357,15 @@ html,body{overflow:clip}
 #barp input[type=range],#mz input[type=range]{width:100%;height:18px;accent-color:var(--ink);background:transparent}
 #uso{display:flex;flex-shrink:0}#uso button{height:36px;padding:0 9px;border:1px solid var(--line);color:var(--mute);font-size:10px;letter-spacing:.1em}#uso button+button{border-left:0}#uso button.on{color:var(--bg);background:var(--ink);border-color:var(--ink)}
 .cel #uso{display:none}
+#rx{position:absolute;left:0;right:0;bottom:0;z-index:7;display:none;flex-direction:column;gap:8px;padding:10px;background:rgba(11,11,10,.96);border-top:1px solid var(--line);max-height:62%;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+#rx.on{display:flex}.est #rx{position:static;border:0;padding:0;background:transparent;max-height:none}
+#rx .rxh{display:flex;align-items:center;gap:8px}#rx .rxh b{font-weight:500;font-size:11px;letter-spacing:.14em}#rx .rxh span{flex:1;font-size:9px;letter-spacing:.1em;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#rx .rxh button{height:26px;width:26px;border:1px solid var(--line);color:var(--ink)}
+#rxg{display:flex;flex-direction:column;gap:6px}
+#rx .rxr{display:grid;grid-template-columns:62px 1fr 108px;align-items:center;gap:8px;font-size:8.5px;letter-spacing:.12em}#rx .rxr small{font-size:9px;letter-spacing:.04em;color:var(--mute);text-align:right}#rx .rxr.mal span,#rx .rxr.mal small{color:var(--hot)}
+#rx .rxb{position:relative;display:block;height:8px;background:var(--line)}#rx .rxb u{position:absolute;top:0;bottom:0;background:rgba(236,236,229,.18)}#rx .rxb em{position:absolute;top:-3px;width:2px;height:14px;background:var(--ink);transform:translateX(-1px)}#rx .rxr.mal .rxb em{background:var(--hot)}
+#rx .rx3{display:flex;align-items:flex-end;gap:5px;height:34px;border-bottom:1px solid var(--line);position:relative;background:linear-gradient(transparent 49%,rgba(236,236,229,.25) 50%,transparent 51%)}#rx .rx3 b{flex:1;background:var(--mute);position:relative}#rx .rx3 b.x{background:var(--hot)}#rx .rx3 s{position:absolute;bottom:-12px;left:0;right:0;text-align:center;text-decoration:none;font-size:7.5px;color:var(--mute)}
+#rx .rxs{font-size:9.5px;letter-spacing:.06em;color:var(--mute)}
+#rxl{display:flex;flex-direction:column;gap:6px;margin-top:6px}#rx .rxi{display:flex;flex-direction:column;gap:3px;border-left:2px solid var(--hot);padding:2px 0 2px 8px;cursor:pointer}#rx .rxi b{font-weight:500;font-size:10.5px;letter-spacing:.06em}#rx .rxi span{font-size:9.5px;color:var(--mute)}#rx .rxi div{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}#rx .rxi button{height:26px;padding:0 8px;border:1px solid var(--ink);color:var(--ink);font-size:9px;letter-spacing:.08em}
 #mz{position:absolute;left:0;right:0;bottom:0;z-index:7;display:none;flex-direction:column;gap:7px;padding:9px 10px 10px;background:rgba(11,11,10,.96);border-top:1px solid var(--line)}
 #mz.on{display:flex}
 #mz button{border:1px solid var(--line);color:var(--ink);font-size:10px;letter-spacing:.08em;height:30px;padding:0 8px;white-space:nowrap}

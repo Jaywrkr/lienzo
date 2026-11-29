@@ -1,6 +1,6 @@
 # Handoff
 
-- Estado: v100 en la rama `claude/preescucha` (incluye v98 MiniLab y v99 escenas).
+- Estado: v101 en la rama `claude/radiografia` (incluye v98, v99 y v100).
 - Se trabaja con parches sobre `src/main.js` y `src/engine.js`; `build.py` mete `src/main.js` en el lugar de `/*MAIN*/` de `src/page.html` (ya no se pega a mano).
 - Pruebas: abrir `public/` con un servidor local y usar `window.__lienzo` (API de prueba) desde Playwright, en celular (390×760) y compu (1280×800 / 1440×900).
 - Guardado: localStorage (claves `lienzo-*`) + nube: `api/canciones.js` (función de Vercel) guarda cada canción en Vercel Blob en `lienzo/<sha256 del código>/<id>.json`. El cliente usa un adaptador `nubeDB(code)` con la misma forma que el db del artefacto (collection/doc/set/delete). Código en localStorage `lienzo-codigo`. Necesita la variable `BLOB_READ_WRITE_TOKEN` (la pone Vercel al conectar el almacenamiento). Prueba local: servidor con `@vercel/blob` falso.
@@ -9,3 +9,5 @@
 - MIDI (v98): bloque `MIDI` en `src/main.js`. `midiMsg(data)` recibe CC (perilla: valor absoluto 0–127; botón: al pasar a ≥64) y notas (pad). Mapa en localStorage `lienzo-midi` (por equipo). Prueba: `__lienzo.midi([0xB0, 74, 100], 'xf')`.
 - Escenas (v99): `ESCZ[zona]` con 8 escenas por barrio (zona '' = fuera de barrios). Posiciones guardadas relativas al centro del barrio (`rx`, `ry`). `focoZ()` = barrio de la cámara (CREAR) o deck que manda (TOCAR). `ESCN`/`ESCP` = escena actual / pendiente por zona. Van en la canción (`lzSnap().esc`).
 - Pre-escucha (v100): la sala sale por `CUE.sala` (antes `escG` iba directo al destino). Por figura: canal `a.bz` → crossfader `a.xg` → resto; antes del crossfader sale una copia `a.cf → a.cue → CUE.bus`. `bzG` = nivel del canal, `bzX` = crossfader/espera, `cueDe` = audífonos. `cueRuta()` arma la salida: dividir (L sala mono / R audífonos), 34 (4 canales) o `dev:` (<audio>.setSinkId).
+- Radiografía (v101): bloque `RADIOGRAFÍA`. `rxMuestra` lee cada 60 ms el analizador de cada figura (sin suavizado) y acumula energía en 24 bandas Bark; `rxMedir` calcula choques (energía compartida × tiempo juntos), tensión (Plomp-Levelt/Sethares entre picos), ritmo (entropía de intervalos + síncopa LHL por instrumento) y balance (meta .72/.24/.04). Prueba: `__lienzo.rx(true)`.
+- `loc(f)`: posición de sonido. Dentro de un barrio, el barrio es el lienzo (0..1 sobre su círculo). Lo usan brillo (xe), borde/espacio (edge), nivel/densidad (lvl, kOf) y tono por altura.

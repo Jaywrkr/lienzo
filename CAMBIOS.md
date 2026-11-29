@@ -1,5 +1,6 @@
 # Cambios
 
+- **v101** · Radiografía de la canción (choques, tensión, ritmo, cambio, balance) con arreglos de un toque. Arreglo de fondo: dentro de un barrio el sonido depende de la posición dentro del barrio, no del lugar del mapa; el kick nuevo de cada canción cae en el tiempo.
 - **v100** · Audífonos (pre-escucha) en TOCAR: oír un deck antes de que suene en la sala; dividir izquierda/derecha, interfaz 1-2/3-4 u otra salida.
 - **v99** · Escenas por canción: cada barrio tiene sus 8 escenas, viajan con la canción; CADENA y AUTO solo tocan la canción donde estás; en TOCAR cada deck dispara las suyas.
 - **v98** · MiniLab (o cualquier MIDI) en TOCAR: APRENDER une cada control de la mezcla con una perilla o pad. Botón SIGUIENTE por deck.
