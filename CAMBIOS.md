@@ -1,0 +1,11 @@
+# Cambios
+
+- **v97** · Set de canciones: cada barrio es una canción (nombre, volumen, eco, suelo y tono). CREAR suena el barrio donde estás; TOCAR mezcla dos barrios con deck A/B, crossfader, cortes, filtro, tempo con rampa y AYUDA. Lo que entra espera el inicio de la frase. 24 barrios y 16 figuras por barrio.
+- **v96** · Sincronizar celular y compu con un código personal: las canciones se guardan solas en la nube (Vercel Blob) y la canción abierta se actualiza con lo hecho en el otro equipo.
+- **v95** · La app sale del artefacto de Claude y vive en Vercel: se instala en el celular y la compu, abre sin internet y el navegador no borra lo guardado.
+- **v94** · Barrios: zonas del mapa con un efecto propio.
+- **v93** · Sonidos con identidad: flautas con modelo físico, tambores con membrana, koto/kora, bandoneón, raspadores y voces más distintos.
+- **v92** · Estudio en la compu: biblioteca a la izquierda, figura a la derecha, escenas abajo.
+- **v91** · Mis sonidos (grabar sonidos propios) y celular en modo simple.
+- **v90** · Mapa (moverse y acercarse) y oído.
+- **v86–v89** · Máster, stems, toma con máster, canciones con nombre.
