@@ -1,6 +1,6 @@
 # Handoff
 
-- Estado: v107 en la rama `claude/capas` (incluye v98 a v106).
+- Estado: v108 en la rama `claude/club` (incluye v98 a v107).
 - Se trabaja con parches sobre `src/main.js` y `src/engine.js`; `build.py` mete `src/main.js` en el lugar de `/*MAIN*/` de `src/page.html` (ya no se pega a mano).
 - Pruebas: abrir `public/` con un servidor local y usar `window.__lienzo` (API de prueba) desde Playwright, en celular (390×760) y compu (1280×800 / 1440×900).
 - Guardado: localStorage (claves `lienzo-*`) + nube: `api/canciones.js` (función de Vercel) guarda cada canción en Vercel Blob en `lienzo/<sha256 del código>/<id>.json`. El cliente usa un adaptador `nubeDB(code)` con la misma forma que el db del artefacto (collection/doc/set/delete). Código en localStorage `lienzo-codigo`. Necesita la variable `BLOB_READ_WRITE_TOKEN` (la pone Vercel al conectar el almacenamiento). Prueba local: servidor con `@vercel/blob` falso.
@@ -17,3 +17,5 @@
 - Copiloto (v105): bloque `COPILOTO`. `cpPlan()` = largo (8/16/32 según dTono y dTempo) y banda a cortar (min de energía por banda entre decks: radiografía si existe, si no estimado por familia). `cpMezclar()` arranca en el 1 de la próxima frase; `cpTick()` (cada 250 ms) mueve el crossfader con el reloj de audio; `cpCompas()` maneja CADENA. Prueba: `__lienzo.cp()`.
 - Ableton (v106): botón `#recabl` en GRABAR → `LP.abl` + `loopWav(8)`; al terminar `stemsZip()` agrega `midiArchivo(g0, nb, nombre)` (MIDI tipo 1, 96 ppq; `plays(f,g)` da los golpes; batería en GM con `midiNota`; tonos = raíz del tono + `semi(degAt(compás))`).
 - Capas (v107): `CP.modo` capas|fundido (localStorage `lienzo-cp-modo`). En capas `bzX` usa `capaG(f, deck)`: percusión y melodía entran/salen en rampa de 1 compás (CAPIN/CAPOUT); kick y bajo cambian con `setValueAtTime` en el compás de la mitad (`CP.swap`).
+- Demos de club (v108): `DEMOS` en main.js (berlin, melodico). Cada figura: [tipo, variante, tamaño, giro, vol, x, y (fracción de 0.7·radio), pasos ('|' separa vueltas → fr), frase, efecto]. `demoCrea(k)` crea el barrio con `setNueva(su,{figs:[]})`, arma las 8 escenas en `ESCZ[b.id]` con rx/ry, aplica la 1 y pone CADENA 16. Se afinaron con `__lienzo.rx()` (tools: /tmp/t/club108.py). Hooks: `__lienzo.demo(k)`, `demos()`, `escDe(z)`, `cad(n)`.
+- Identidad (v108): huella en /home/claude/lienzo/huella (medir.js + comparar.py). Cambios en engine.js: clapgrande, palmas, clapgate, palmasflam, claptrap, ktechno 'seco', grito, vozyeah, synthwave.

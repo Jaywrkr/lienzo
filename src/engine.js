@@ -1054,9 +1054,9 @@ function psy(p) {
 function synthwave(p) {
   const ints = p.ints || [0, 3, 7, 10], n = Math.floor(SR * STEP * 4), L = new Float32Array(n), R = new Float32Array(n), sub = p.div || 2, seg = Math.floor(SR * STEP / sub), ord = p.up === 'down' ? ints.slice().reverse() : ints, lf = ladder(1000, .2), rf = ladder(1000, .2); let a = 0, b = .5;
   for (let i = 0; i < n; i++) { const k = Math.floor(i / seg), ts = (i % seg) / SR, f = mf((p.root || 69) + ord[k % ord.length]), d1 = f * .996 / SR, d2 = f * 1.004 / SR; a += d1; if (a >= 1) a -= 1; b += d2; if (b >= 1) b -= 1;
-    const fe = (p.cut || 1300) + 2200 * Math.exp(-ts / .05); lf.set(fe); rf.set(fe); const e = Math.exp(-ts / (p.dec || .11)) * Math.min(1, ts / .002) * .8;
+    const fe = (p.cut || 2100) + 1400 * Math.exp(-ts / .12); lf.set(fe); rf.set(fe); const e = Math.exp(-ts / (p.dec || .24)) * Math.min(1, ts / .002) * .8;
     L[i] = lf.run(2 * a - 1 - blep(a, d1)) * e; R[i] = rf.run(2 * b - 1 - blep(b, d2)) * e; }
-  return post(L, R, Object.assign({ dly: .3, ds: 3, rev: .3 }, p));
+  return post(L, R, Object.assign({ dly: .45, ds: 3, rev: .5 }, p));
 }
 function flauta(p) {
   const n = Math.floor(SR * (p.len || .7)), L = new Float32Array(n), R = new Float32Array(n), f0 = mf(p.root || 74), r = rng(12), nb = bp1(f0 * 2, 3), br = p.breath == null ? .25 : p.breath; let ph = 0;
@@ -1381,8 +1381,8 @@ function airhorn(p) {
   return post(L, R, Object.assign({ dly: .35, ds: 3, rev: .2 }, p));
 }
 function grito(p) {
-  const n = Math.floor(SR * (p.len || .45)), f0 = p.f0 || 520, s = vozSrc(n, (u) => f0 * (1 + .3 * Math.exp(-u * 6) - (p.fall || .45) * u), (p.say || 'ei').split(''), rng(46), .8);
-  for (let i = 0; i < n; i++) s[i] = Math.tanh(s[i] * 3.2) * Math.min(1, i / 300) * Math.min(1, (n - i) / (SR * .05)) * .6;
+  const n = Math.floor(SR * (p.len || .38)), f0 = p.f0 || 560, s = vozSrc(n, (u) => f0 * (1 + .45 * Math.exp(-u * 9) - (p.fall || .7) * u), (p.say || 'ei').split(''), rng(46), .95);
+  for (let i = 0; i < n; i++) s[i] = Math.tanh(s[i] * 5.5) * Math.min(1, i / 300) * Math.min(1, (n - i) / (SR * .05)) * .6;
   return post(s, s, Object.assign({ rev: .25 }, p));
 }
 function ecomc(p) {
@@ -1797,7 +1797,7 @@ function kickpro(p) {
 }
 const KT = [['La', 33], ['Sol', 31], ['Fa', 29], ['Mi', 28]];
 const kbank = (chars) => { const o = []; for (const [a, root] of KT) for (const [b, q] of chars) o.push([b + ' · ' + a, Object.assign({ root }, q)]); return o; };
-BANK.ktechno = kbank([['seco', { dec: .2, bend: 3.5, click: .4, drive: 2 }], ['medio', { dec: .3, bend: 3, click: .3, drive: 1.8 }], ['con clic', { dec: .22, click: .9, ctone: 2600, drive: 2 }], ['sucio', { dec: .25, drive: 5, click: .4 }], ['apretado', { dec: .12, hold: .01, bend: 4, click: .5, drive: 2.5 }]]);
+BANK.ktechno = kbank([['seco', { dec: .17, bend: 4.2, click: .6, ctone: 3200, drive: 2.8 }], ['medio', { dec: .3, bend: 3, click: .3, drive: 1.8 }], ['con clic', { dec: .22, click: .9, ctone: 2600, drive: 2 }], ['sucio', { dec: .25, drive: 5, click: .4 }], ['apretado', { dec: .12, hold: .01, bend: 4, click: .5, drive: 2.5 }]]);
 BANK.krumble = kbank([['rumble suave', { dec: .22, rumble: .55, drive: 1.8 }], ['rumble largo', { dec: .22, rumble: .7, rdec: .9 }], ['rumble sucio', { dec: .2, rumble: .7, drive: 4, rcut: 220 }], ['rumble pulsado', { dec: .2, rumble: .8, rpuls: 1 }], ['rumble oscuro', { dec: .25, rumble: .6, rcut: 100 }]]);
 BANK.khouse = kbank([['redondo', { dec: .38, bend: 2.2, click: .2, sub: .3, drive: 1.3 }], ['con pegada', { dec: .32, bend: 2.6, click: .55, ctone: 1400, drive: 1.6 }], ['suave', { dec: .4, bend: 1.6, click: .08, drive: 1.1 }], ['largo', { dec: .55, sub: .5, subdec: .5, bend: 2 }], ['con cuerpo', { dec: .35, bend: 2.4, hold: .045, drive: 1.8 }]]);
 BANK.kminimal = kbank([['clic', { dec: .1, bend: 2, click: .9, ctone: 3200, hold: .005 }], ['madera', { dec: .09, bend: 1.4, click: .5, ctone: 900, hold: .004 }], ['seco', { dec: .14, bend: 2.5, click: .3, hold: .008 }], ['sub corto', { dec: .12, sub: .6, subdec: .15, click: .2 }], ['metálico', { dec: .1, click: .7, ctone: 5200, chp: 6000 }]]);
@@ -2183,7 +2183,7 @@ const vozulula = (p) => { const s = vocal(p, p.len || 1.1, (u) => (p.f0 || 690) 
 const vozlamento = (p) => { const s = vocal(p, p.len || 1.8, (u) => (p.f0 || 240) * (1.1 - .25 * u) * (1 + .04 * Math.sin(u * 2 * Math.PI * 7)), 'aaayy'.replace(/y/g, 'i'), .35, (u) => Math.min(1, u * 5) * Math.min(1, (1 - u) * 3), 1.8, 210); return post(s, s.slice(), Object.assign({ rev: .4, dly: .25 }, p)); };
 const vozscat = (p) => { const n = Math.floor(SR * STEP * 6), L = new Float32Array(n), sy = ['du', 'bi', 'du', 'ba'], fs = [1, 1.25, 1.5, 1.12]; for (let k = 0; k < 4; k++) { const s = vocal(p, STEP * 1.3, (u) => (p.f0 || 220) * fs[k], sy[k].replace('d', 'u').replace('b', 'u'), .25, (u) => Math.sin(Math.PI * Math.min(1, u * 1.2)), 1.8, 211 + k), o = Math.floor(k * SR * STEP * 1.5); for (let i = 0; i < s.length && o + i < n; i++) L[o + i] += s[i]; } return post(L, L.slice(), Object.assign({ dly: .25 }, p)); };
 const vozcoro = (p) => { const n = Math.floor(SR * (p.len || 1.4)), L = new Float32Array(n), R = new Float32Array(n), f0 = p.f0 || 196; for (const [q, sd] of [[1, 0], [1.26, 1], [1.5, 0]]) { const s = vocal(p, p.len || 1.4, (u) => f0 * q * (1 + .008 * Math.sin(u * 40 + q)), 'oooo', .2, (u) => Math.min(1, u * 3) * Math.min(1, (1 - u) * 3), 1.3, 215 + q * 10); for (let i = 0; i < n; i++) { if (sd) R[i] += s[i] * .35; else L[i] += s[i] * .35; } } return post(L, R, Object.assign({ rev: .45 }, p)); };
-const vozyeah = (p) => { const s = vocal(p, .62, (u) => (p.f0 || 205) * (1.22 - .42 * u), 'ieaa', .32, (u) => Math.min(1, u * 9) * Math.min(1, (1 - u) * 3), 2.3, 220); return post(s, s.slice(), Object.assign({ dly: .3 }, p)); };
+const vozyeah = (p) => { const s = vocal(p, .85, (u) => (p.f0 || 205) * (1.12 - .3 * u) * (1 + .012 * Math.sin(u * 38)), 'ieaa', .22, (u) => Math.min(1, u * 6) * Math.min(1, (1 - u) * 2.5), 1.15, 220); return post(s, s.slice(), Object.assign({ dly: .45, rev: .3 }, p)); }; // cantado y limpio, con vibrato: ya no es un grito
 BANK.llorona = xvar([['llora', {}], ['con wah', { wah: 1 }], ['larga', { len: 2.6 }], ['grave', { root: 57 }], ['aguda', { root: 71 }]]);
 BANK.surf = xvar([['trémolo', {}], ['larga', { len: 1.5 }], ['corta', { len: .5 }], ['grave', { root: 52 }], ['aguda', { root: 71 }]]);
 BANK.powerchord = xvar([['abierto', {}], ['largo', { len: 1.6 }], ['corto', { len: .35 }], ['grave', { root: 35 }], ['agudo', { root: 47 }]]);
@@ -2218,12 +2218,12 @@ function clapBase(p, o) { const t0 = p.tone || 1, n = Math.floor(SR * (o.len || 
     let a = h(f(r() * 2 - 1)) * e * 2.2, b = o.wide ? h(f2(r2() * 2 - 1)) * e * 2.2 : a; if (o.body) { const bd = Math.sin(2 * Math.PI * o.body * t0 * t) * Math.exp(-t / .03) * .8; a += bd; b += bd; } if (o.gate && t > o.gate) { a *= .05; b *= .05; } L[i] = a; R[i] = b; }
   return post(L, R, Object.assign({ rev: o.rev || 0 }, p)); }
 const clap808 = (p) => clapBase(p, { f: 1050, q: 1.3, bursts: 4, spread: .009, dec: .16, len: .6, rev: .1, seed: 301 });
-const clapgrande = (p) => clapBase(p, { f: 1300, q: 1, bursts: 5, spread: .008, dec: .22, len: .9, rev: .35, wide: 1, seed: 303 });
-const palmas = (p) => clapBase(p, { f: 1500, q: 1.2, bursts: 7, spread: .006, dec: .05, len: .35, wide: 1, seed: 305 });
-const clapgate = (p) => clapBase(p, { f: 1200, q: 1.4, bursts: 3, spread: .01, dec: .4, len: .5, rev: .4, gate: .12, seed: 307 });
+const clapgrande = (p) => clapBase(p, { f: 820, q: .8, bursts: 5, spread: .007, dec: .34, len: 1.3, rev: .7, hp: 260, wide: 1, seed: 303 }); // sala grande: oscuro y largo
+const palmas = (p) => clapBase(p, { f: 2300, q: .7, bursts: 8, spread: .013, dec: .06, len: .4, hp: 1100, wide: 1, seed: 305 }); // muchas manos sueltas, brillantes
+const clapgate = (p) => clapBase(p, { f: 1450, q: 2.2, bursts: 3, spread: .01, dec: .6, len: .4, rev: .75, gate: .085, seed: 307 }); // cola de sala cortada en seco
 const clapseco = (p) => clapBase(p, { f: 1600, q: 2.5, bursts: 2, spread: .006, dec: .03, len: .2, body: 420, seed: 309 });
-const palmasflam = (p) => clapBase(p, { f: p.sorda ? 700 : 2400, q: p.sorda ? 1.2 : 2, bursts: 2, spread: .004, dec: p.sorda ? .04 : .025, len: .25, hp: p.sorda ? 200 : 900, body: p.sorda ? 260 : 0, seed: 311 });
-const claptrap = (p) => clapBase(p, { f: 1100, q: 1.1, bursts: 3, spread: .012, dec: .35, len: 1.1, rev: .2, wide: 1, seed: 313 });
+const palmasflam = (p) => clapBase(p, { f: p.sorda ? 700 : 2400, q: p.sorda ? 1.2 : 2, bursts: 2, spread: .024, dec: p.sorda ? .04 : .025, len: .25, hp: p.sorda ? 200 : 900, body: p.sorda ? 260 : 0, seed: 311 });
+const claptrap = (p) => clapBase(p, { f: 1900, q: 2.4, bursts: 3, spread: .017, dec: .11, len: .45, rev: .05, hp: 1200, body: 330, wide: 1, seed: 313 }); // trap: brillante, abierto en flam, con cuerpo
 const clapsnare = (p) => { const a = clapBase(p, { f: 1250, q: 1.4, bursts: 3, spread: .01, dec: .1, len: .45, body: 190, seed: 315 }); const n = a[0].length, r = rng(316), h = hp1(1800); for (let i = 0; i < n; i++) { const t = i / SR, s = h(r() * 2 - 1) * Math.exp(-t / .09) * .8; a[0][i] += s; a[1][i] += s; } return a; };
 Object.assign(BANK, { clap808: pvar(), clapgrande: pvar(), palmas: pvar(), clapgate: pvar(), clapseco: pvar(), claptrap: pvar(), clapsnare: pvar() });
 BANK.palmasflam = []; for (const [a, q0] of [['claras', {}], ['sordas', { sorda: 1 }], ['claras agudas', { tone: 1.25 }], ['sordas graves', { sorda: 1, tone: .85 }]]) for (const [b, q] of PCH) BANK.palmasflam.push([a + ' · ' + b, Object.assign({}, q0, q)]);

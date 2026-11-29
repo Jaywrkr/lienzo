@@ -1,6 +1,6 @@
 # Pendientes
 
-1. Hecho v104: rueda del set y ORDENAR. Hecho v105: copiloto y cadena. Hecho v106: Ableton. Hecho v107: transición por capas. Sigue: segunda tanda de sonidos, visuales.
+1. Hecho v104: rueda del set y ORDENAR. Hecho v105: copiloto y cadena. Hecho v106: Ableton. Hecho v107: transición por capas. Hecho v108: dos canciones de club + segunda tanda de identidad (gemelos 119 → 114). Sigue: tercera tanda (clapgate~claptrap, ktechno~krumble, wobble~bajo80, grito~monstruo, prophet~rave, shaker~pandereta), visuales.
 2. **Probar la mezcla de oído** (v97): cortes, filtro, rampa de tempo, AYUDA. Ajustar curvas si algo suena brusco.
    - Hecho v98: MiniLab con APRENDER y SIGUIENTE por deck. Hecho v100: pre-escucha. Idea: cadena de set automática entre canciones.
    - Hoy los dos decks comparten el suelo (patrones de batería) y el tono de la que MANDA; con AYUDA el tempo y el tono van hacia ella.

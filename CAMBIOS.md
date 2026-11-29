@@ -1,5 +1,6 @@
 # Cambios
 
+- **v108** · Dos canciones de club ya armadas en NUEVA CANCIÓN (♫ BERLÍN techno 132 y ♫ HORIZONTE melódico 122), cada una con 8 escenas en cadena; segunda tanda de identidad de sonidos (claps, kick techno, voces, synthwave).
 - **v107** · Transición por CAPAS: la canción que entra llega por familias y kick + bajo cambian juntos en el compás exacto de la mitad; FUNDIDO sigue disponible.
 - **v106** · Exportar a Ableton: 8 compases de la canción en un ZIP con mezcla, stems y MIDI (una pista por figura, batería GM, tonos con la progresión), con instrucciones.
 - **v105** · Copiloto en TOCAR: plan de transición calculado (largo y banda a cortar), MEZCLAR ▸ la hace sola desde el 1 de la frase y CADENA arma el set completo.
