@@ -1,7 +1,7 @@
 # Pendientes
 
 1. **Probar la mezcla de oído** (v97): cortes, filtro, rampa de tempo, AYUDA. Ajustar curvas si algo suena brusco.
-   - Ideas siguientes: MiniLab para deck A/B (crossfader en un knob, cortes en pads), cargar el siguiente barrio sola (cadena de set), cue/pre-escucha en audífonos.
+   - Hecho v98: MiniLab con APRENDER y SIGUIENTE por deck. Ideas: cadena de set automática, pre-escucha en audífonos.
    - Hoy los dos decks comparten el suelo (patrones de batería) y el tono de la que MANDA; con AYUDA el tempo y el tono van hacia ella.
    - VISUALES: después.
 2. Pasar las canciones guardadas en el artefacto de Claude: abrir allá ⋯ → CANCIONES → ↓ ARCHIVO, y aquí ↑ ABRIR ARCHIVO.
