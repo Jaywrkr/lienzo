@@ -1,6 +1,6 @@
 # Pendientes
 
-1. Hecho v104: rueda del set y ORDENAR. Sigue: copiloto de transición en TOCAR, cadena de set automática, exportar a Ableton.
+1. Hecho v104: rueda del set y ORDENAR. Hecho v105: copiloto y cadena. Sigue: exportar a Ableton, transformación de figuras A→B, segunda tanda de sonidos.
 2. **Probar la mezcla de oído** (v97): cortes, filtro, rampa de tempo, AYUDA. Ajustar curvas si algo suena brusco.
    - Hecho v98: MiniLab con APRENDER y SIGUIENTE por deck. Hecho v100: pre-escucha. Idea: cadena de set automática entre canciones.
    - Hoy los dos decks comparten el suelo (patrones de batería) y el tono de la que MANDA; con AYUDA el tempo y el tono van hacia ella.
