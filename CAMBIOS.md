@@ -1,5 +1,10 @@
 # Cambios
 
+- **v102** · Rediseño con signos: SET de canciones (sellos con tempo, tono, energía y salud), nueva canción con base en un toque, radiografía en signos, un solo acento naranja y ayuda sutil (?) con leyenda de signos.
+- **v101** · Radiografía de la canción (choques, tensión, ritmo, cambio, balance) con arreglos de un toque. Arreglo de fondo: dentro de un barrio el sonido depende de la posición dentro del barrio, no del lugar del mapa; el kick nuevo de cada canción cae en el tiempo.
+- **v100** · Audífonos (pre-escucha) en TOCAR: oír un deck antes de que suene en la sala; dividir izquierda/derecha, interfaz 1-2/3-4 u otra salida.
+- **v99** · Escenas por canción: cada barrio tiene sus 8 escenas, viajan con la canción; CADENA y AUTO solo tocan la canción donde estás; en TOCAR cada deck dispara las suyas.
+- **v98** · MiniLab (o cualquier MIDI) en TOCAR: APRENDER une cada control de la mezcla con una perilla o pad. Botón SIGUIENTE por deck.
 - **v97** · Set de canciones: cada barrio es una canción (nombre, volumen, eco, suelo y tono). CREAR suena el barrio donde estás; TOCAR mezcla dos barrios con deck A/B, crossfader, cortes, filtro, tempo con rampa y AYUDA. Lo que entra espera el inicio de la frase. 24 barrios y 16 figuras por barrio.
 - **v96** · Sincronizar celular y compu con un código personal: las canciones se guardan solas en la nube (Vercel Blob) y la canción abierta se actualiza con lo hecho en el otro equipo.
 - **v95** · La app sale del artefacto de Claude y vive en Vercel: se instala en el celular y la compu, abre sin internet y el navegador no borra lo guardado.
