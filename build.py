@@ -1,11 +1,13 @@
 """Arma public/index.html desde src/ (página + motor + núcleo del ácido) y agrega lo de app instalable.
 Uso: python3 build.py   (sube VERSION y la caché del service worker en cada cambio)"""
 import re, pathlib
-VERSION = 'v95'
+VERSION = 'v96'
 R = pathlib.Path(__file__).parent
 page = (R / 'src/page.html').read_text()
 page = re.sub(r'LIENZO <span>· v[0-9]+[^<]*</span>', f'LIENZO <span>· {VERSION}</span>', page, count=1)
+assert page.count('/*MAIN*/') == 1
 out = page.replace('/*ENGINE*/', (R / 'src/engine.js').read_text()).replace('/*CORE*/', (R / 'src/acid-core.js').read_text())
+out = out.replace('/*MAIN*/\n', (R / 'src/main.js').read_text(), 1)
 head = '''<link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icon-180.png">
 <meta name="theme-color" content="#0b0b0a">

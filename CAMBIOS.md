@@ -1,5 +1,6 @@
 # Cambios
 
+- **v96** · Sincronizar celular y compu con un código personal: las canciones se guardan solas en la nube (Vercel Blob) y la canción abierta se actualiza con lo hecho en el otro equipo.
 - **v95** · La app sale del artefacto de Claude y vive en Vercel: se instala en el celular y la compu, abre sin internet y el navegador no borra lo guardado.
 - **v94** · Barrios: zonas del mapa con un efecto propio.
 - **v93** · Sonidos con identidad: flautas con modelo físico, tambores con membrana, koto/kora, bandoneón, raspadores y voces más distintos.
