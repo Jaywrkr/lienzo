@@ -1,5 +1,6 @@
 # Cambios
 
+- **v109** · Modo CDJ: decks A | B lado a lado (flotantes en la compu), cada deck con su lista de canciones y recomendadas por Camelot, botón SIGUE; código y color Camelot en el mapa y el set; mover una canción entera; dos canciones nuevas (NEÓN tech house, RAÍZ afro house).
 - **v108** · Dos canciones de club ya armadas en NUEVA CANCIÓN (♫ BERLÍN techno 132 y ♫ HORIZONTE melódico 122), cada una con 8 escenas en cadena; segunda tanda de identidad de sonidos (claps, kick techno, voces, synthwave).
 - **v107** · Transición por CAPAS: la canción que entra llega por familias y kick + bajo cambian juntos en el compás exacto de la mitad; FUNDIDO sigue disponible.
 - **v106** · Exportar a Ableton: 8 compases de la canción en un ZIP con mezcla, stems y MIDI (una pista por figura, batería GM, tonos con la progresión), con instrucciones.

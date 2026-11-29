@@ -1,6 +1,6 @@
 # Handoff
 
-- Estado: v108 en la rama `claude/club` (incluye v98 a v107).
+- Estado: v109 en la rama `claude/cdj` (incluye v98 a v108).
 - Se trabaja con parches sobre `src/main.js` y `src/engine.js`; `build.py` mete `src/main.js` en el lugar de `/*MAIN*/` de `src/page.html` (ya no se pega a mano).
 - Pruebas: abrir `public/` con un servidor local y usar `window.__lienzo` (API de prueba) desde Playwright, en celular (390×760) y compu (1280×800 / 1440×900).
 - Guardado: localStorage (claves `lienzo-*`) + nube: `api/canciones.js` (función de Vercel) guarda cada canción en Vercel Blob en `lienzo/<sha256 del código>/<id>.json`. El cliente usa un adaptador `nubeDB(code)` con la misma forma que el db del artefacto (collection/doc/set/delete). Código en localStorage `lienzo-codigo`. Necesita la variable `BLOB_READ_WRITE_TOKEN` (la pone Vercel al conectar el almacenamiento). Prueba local: servidor con `@vercel/blob` falso.
@@ -19,3 +19,7 @@
 - Capas (v107): `CP.modo` capas|fundido (localStorage `lienzo-cp-modo`). En capas `bzX` usa `capaG(f, deck)`: percusión y melodía entran/salen en rampa de 1 compás (CAPIN/CAPOUT); kick y bajo cambian con `setValueAtTime` en el compás de la mitad (`CP.swap`).
 - Demos de club (v108): `DEMOS` en main.js (berlin, melodico). Cada figura: [tipo, variante, tamaño, giro, vol, x, y (fracción de 0.7·radio), pasos ('|' separa vueltas → fr), frase, efecto]. `demoCrea(k)` crea el barrio con `setNueva(su,{figs:[]})`, arma las 8 escenas en `ESCZ[b.id]` con rx/ry, aplica la 1 y pone CADENA 16. Se afinaron con `__lienzo.rx()` (tools: /tmp/t/club108.py). Hooks: `__lienzo.demo(k)`, `demos()`, `escDe(z)`, `cad(n)`.
 - Identidad (v108): huella en /home/claude/lienzo/huella (medir.js + comparar.py). Cambios en engine.js: clapgrande, palmas, clapgate, palmasflam, claptrap, ktechno 'seco', grito, vozyeah, synthwave.
+- CDJ (v109): decks con lista propia (`MZB`, `mzLista`, `mzOrden` ordena por `costoPaso` contra el otro deck, ★ = `recoBien`: Camelot vecino y tempo ≤6%). `mzReco` alimenta el botón SIGUE (#mzsig): si el deck libre está vacío lo carga; si no, muestra DESPUÉS. Al entrar a TOCAR solo se carga A si ninguno tenía canción; B queda vacío con su lista abierta. En `.app.est` el #mz vive en body con clase `flot`: paneles `.mzp` (a, b, x) arrastrables por `.mzgr`; posiciones y achicados en localStorage `lienzo-flot`.
+- Camelot (v109): `camelot(b)` → {n, l, code, col}; `camVecino` 2/1/0; `camLineas()` dibuja las líneas; chip en la etiqueta del barrio y en las tarjetas del set (oculto en celular, ahí se ve el color en la ruedita).
+- Mover canción (v109): `barHit` agarra por el nombre o el borde; BDRAG lleva sus figuras (`fs`) y empuja para no pisar otro barrio.
+- Demos (v109): `DEMOS.neon` (tech, 6A) y `DEMOS.raiz` (afro, 7A).
