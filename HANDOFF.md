@@ -1,6 +1,6 @@
 # Handoff
 
-- Estado: v116 en la rama `claude/sin-silencio` (incluye v98 a v115).
+- Estado: v117 en la rama `claude/guardado` (incluye v98 a v116).
 - Se trabaja con parches sobre `src/main.js` y `src/engine.js`; `build.py` mete `src/main.js` en el lugar de `/*MAIN*/` de `src/page.html` (ya no se pega a mano).
 - Pruebas: abrir `public/` con un servidor local y usar `window.__lienzo` (API de prueba) desde Playwright, en celular (390×760) y compu (1280×800 / 1440×900).
 - Guardado: localStorage (claves `lienzo-*`) + nube: `api/canciones.js` (función de Vercel) guarda cada canción en Vercel Blob en `lienzo/<sha256 del código>/<id>.json`. El cliente usa un adaptador `nubeDB(code)` con la misma forma que el db del artefacto (collection/doc/set/delete). Código en localStorage `lienzo-codigo`. Necesita la variable `BLOB_READ_WRITE_TOKEN` (la pone Vercel al conectar el almacenamiento). Prueba local: servidor con `@vercel/blob` falso.
@@ -40,4 +40,5 @@
 - SET (v115): los rect `[data-i]` del SVG de #setp se arrastran en horizontal → reordenan BAR; toque sin mover = entrar a la canción.
 - CABINA (v115): `.mze` es la tira del arreglo (flexGrow = largo, `--e` energía, `--p` avance). FPS: `#fps` visible con `.avz`.
 - Silencio (v116): causa = deck en espera de frase (`MZ.esp`) + crossfader hacia él → `bzX` daba 0 a los dos. Ahora `bzX`/`deckCalla` dan sonido completo al otro deck mientras uno espera; `mzCompas` suelta al que espera en el próximo compás si el crossfader lo pide. Salvavidas: muestreo de `an` cada 100 ms; cada 1 s, si NaN o silencio con figuras que deberían sonar (8 s) → `audioRehace()` (cierra el contexto y vuelve a arrancar). Prueba: `pruebas/silencio116.py N` (N minutos de cabina, LOOP y NaN inyectado con `__lienzo.romper()`).
+- Guardado (v117): cada figura tiene `k` estable (se guarda en save/historial/escenas). `escApply` empareja por `k` (si no, por tipo). `escSync()` (350 ms después de cada `save()`, solo en estudio): la escena activa se reemplaza por `escSnap`, y en las otras escenas las entradas con el mismo `k` copian `PROPSYNC` (todo menos presencia y si duerme). Demos: `k` = barrio + nombre, igual en sus 8 escenas. Indicador `#gst` (`paintGuardado`). Selector `#pal`: hit-test por rectángulo (en la compu son 2×10). `edge()` = 0 (sin eco de bordes). Borrar todo con todo seleccionado → `borrarTodo()` (respaldo + `TODO_ULT` para ↶). Prueba: `pruebas/guardado117.py`.
 - LOOP (v116): `LOOPZ[z]` = índice de la sección en loop; el ARREGLO no avanza esa canción. Clic en una sección del deck = loop; clic otra vez = suelta. Clase `.loop` + `data-l='⟳'`.
