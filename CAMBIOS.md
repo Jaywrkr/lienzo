@@ -1,5 +1,6 @@
 # Cambios
 
+- **v111** · Cabina fluida: la memoria de sonidos ya no se borra entera (era lo que trababa al pasar de canción), deck apagado no trabaja, sala compartida, más margen al programar; paneles A · MEZCLA · B se unen en consola (⧉) o se separan con imán.
 - **v110** · Producto: tres espacios ESTUDIO / SET / CABINA; celular solo para crear con pestañas al pulgar; panel de la canción y arreglo con largo por escena; ARMAR ESCENAS; SET con orden, flechas, energía y transiciones; CABINA con frase grande y medidor; MOTOR/AUTO/VIVO en AVANZADO.
 - **v109** · Modo CDJ: decks A | B lado a lado (flotantes en la compu), cada deck con su lista de canciones y recomendadas por Camelot, botón SIGUE; código y color Camelot en el mapa y el set; mover una canción entera; dos canciones nuevas (NEÓN tech house, RAÍZ afro house).
 - **v108** · Dos canciones de club ya armadas en NUEVA CANCIÓN (♫ BERLÍN techno 132 y ♫ HORIZONTE melódico 122), cada una con 8 escenas en cadena; segunda tanda de identidad de sonidos (claps, kick techno, voces, synthwave).
