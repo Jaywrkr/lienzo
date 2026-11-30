@@ -1,6 +1,6 @@
 # Handoff
 
-- Estado: v111 en la rama `claude/cabina-fluida` (incluye v98 a v110).
+- Estado: v112 en la rama `claude/minimal` (incluye v98 a v111).
 - Se trabaja con parches sobre `src/main.js` y `src/engine.js`; `build.py` mete `src/main.js` en el lugar de `/*MAIN*/` de `src/page.html` (ya no se pega a mano).
 - Pruebas: abrir `public/` con un servidor local y usar `window.__lienzo` (API de prueba) desde Playwright, en celular (390×760) y compu (1280×800 / 1440×900).
 - Guardado: localStorage (claves `lienzo-*`) + nube: `api/canciones.js` (función de Vercel) guarda cada canción en Vercel Blob en `lienzo/<sha256 del código>/<id>.json`. El cliente usa un adaptador `nubeDB(code)` con la misma forma que el db del artefacto (collection/doc/set/delete). Código en localStorage `lienzo-codigo`. Necesita la variable `BLOB_READ_WRITE_TOKEN` (la pone Vercel al conectar el almacenamiento). Prueba local: servidor con `@vercel/blob` falso.
@@ -30,3 +30,4 @@
 - AVANZADO (v110): clase `.avz` (localStorage `lienzo-avanzado`) muestra #mot, #autob, #viv.
 - Rendimiento (v111): `cache` de buffers con `CUSO` (último uso) y `cacheCabe()` (tope 220, suelta los menos usados; antes `cap(cache,48)` borraba todo). `activos()` encola el prerender en JQ. `deckCalla(f)` salta golpes del deck en silencio (xf extremo, sin cue, sin copiloto). fx 'sala' = envío al reverb compartido `sin`. Lookahead del scheduler .32 s en tocar. Prueba: /tmp/t/perf111b.py (viejo 10 tareas largas / 1 tarde → nuevo 3 / 0).
 - Paneles (v111): `FLOT.unido` + `FLOT.upos`; `flotUnido()` pone A · x · B en fila; ⧉ (.mzun) en la barra de MEZCLA; sueltos tienen imán de 18 px.
+- Minimal (v112): suelo `groove` (MINIMAL GROOVE, 124, sw .2). DEMOS grano/madera/lupa/hilo/pulso (keys 0,-5,2,-3,4 → 8A..12A). Polimetría con tamaño s=1/2/3/4 (7/9/12/15 pasos) y pasos dentro de ese largo.
