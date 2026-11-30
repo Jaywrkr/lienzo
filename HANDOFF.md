@@ -1,6 +1,6 @@
 # Handoff
 
-- Estado: v113 en la rama `claude/mythical` (incluye v98 a v112).
+- Estado: v114 en la rama `claude/estable` (incluye v98 a v113).
 - Se trabaja con parches sobre `src/main.js` y `src/engine.js`; `build.py` mete `src/main.js` en el lugar de `/*MAIN*/` de `src/page.html` (ya no se pega a mano).
 - Pruebas: abrir `public/` con un servidor local y usar `window.__lienzo` (API de prueba) desde Playwright, en celular (390×760) y compu (1280×800 / 1440×900).
 - Guardado: localStorage (claves `lienzo-*`) + nube: `api/canciones.js` (función de Vercel) guarda cada canción en Vercel Blob en `lienzo/<sha256 del código>/<id>.json`. El cliente usa un adaptador `nubeDB(code)` con la misma forma que el db del artefacto (collection/doc/set/delete). Código en localStorage `lienzo-codigo`. Necesita la variable `BLOB_READ_WRITE_TOKEN` (la pone Vercel al conectar el almacenamiento). Prueba local: servidor con `@vercel/blob` falso.
@@ -32,3 +32,6 @@
 - Paneles (v111): `FLOT.unido` + `FLOT.upos`; `flotUnido()` pone A · x · B en fila; ⧉ (.mzun) en la barra de MEZCLA; sueltos tienen imán de 18 px.
 - Minimal (v112): suelo `groove` (MINIMAL GROOVE, 124, sw .2). DEMOS grano/madera/lupa/hilo/pulso (keys 0,-5,2,-3,4 → 8A..12A). Polimetría con tamaño s=1/2/3/4 (7/9/12/15 pasos) y pasos dentro de ese largo.
 - MYTHICALSET (v113): suelos `lofi` (127, sw .16) y `oscuro` (120). DEMOS chicle, hollywood, surco, hongo, terciopelo, acida, sombra, freno, madrugada, brasa (1A..10A). Ya son 19 demos.
+- Pruebas (v114): carpeta `pruebas/`. `python3 build.py && bash pruebas/todo.sh` levanta `pruebas/server.js` (puerto 8796, Blob falso en `pruebas/blob-falso`) y corre 18 pruebas Playwright en celular y compu emulados; `bash pruebas/todo.sh nombre` corre una. `pruebas/largo114.py N` = N minutos de CABINA cambiando de deck (mide golpes tarde, tareas largas, memoria). Correr todo antes de cada push.
+- Guardado (v114): `escPack/escUnpack` (formato `{_p:1, z:{zona:{t:[figuras únicas], s:[escenas con F como índices]}}}`) en localStorage `lienzo-escenas` y en `lzSnap().esc`; lee también el formato anterior. `guardaFalla()` avisa si localStorage falla.
+- Dibujo (v114): el bucle de figuras salta las que quedan fuera de la pantalla. `ARRP` = avance de la escena que suena (variable CSS `--p` en `#esc .now`). `famBar(b)` = conteo por familia, se dibuja si `b.r*S < 150`.
