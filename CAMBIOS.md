@@ -1,5 +1,6 @@
 # Cambios
 
+- **v118** · Estabilidad: deshacer/rehacer de todo el estudio (figuras, canciones, escenas) paso a paso, ↷ rehacer, borrar figura la quita de todas sus escenas, BORRAR CANCIÓN se lleva sus figuras y escenas, semilla de sonido fija entre escenas; canciones mucho más grandes con el deslizador TAMAÑO.
 - **v117** · Guardado: los cambios de una figura quedan en todas las escenas de la canción (identidad estable por figura + autosincronía), la escena activa se guarda sola, indicador ✓ GUARDADO; selector de 20 sonidos marca el que tocas; sin ecos en los bordes; seleccionar todo + borrar vacía figuras y canciones (con ↶ y respaldo).
 - **v116** · Sin silencios: el deck que manda no se apaga mientras el otro espera su frase, entrada en el próximo compás si pasas el crossfader, salvavidas que rearma el audio si se cae; LOOP por sección en cada deck.
 - **v115** · Simplify: estilos limpios (−340 líneas muertas, forzados 184→37, verificado en 33 pantallas), menos botones (familias en selector, zoom de 4, sin duplicados), respaldo automático (navegador + carpeta en Chrome), curva de energía arrastrable en SET, tira del arreglo en los decks, medidor de cuadros/s en AVANZADO.
