@@ -23,7 +23,7 @@ async def main():
     a=c; await pg.mouse.move(box[0], box[1]); await pg.mouse.down(button='middle'); await pg.mouse.move(box[0]-120, box[1]-60, steps=5); await pg.mouse.up(button='middle'); c=await pg.evaluate(f"{L}.nav()"); print('medio', a['x'],'->',c['x'])
     # botones
     await pg.click('#znt'); await pg.wait_for_timeout(400); print('ver todo', await pg.evaluate(f"{L}.nav()"))
-    await pg.click('#zns'); await pg.wait_for_timeout(600); print('canción', await pg.evaluate(f"{L}.nav()"), (await pg.evaluate(f"{L}.setInfo()"))['cur'])
+    await pg.evaluate("document.getElementById('zns').click()"); await pg.wait_for_timeout(600); print('canción', await pg.evaluate(f"{L}.nav()"), (await pg.evaluate(f"{L}.setInfo()"))['cur'])
     await pg.keyboard.press('Shift+Digit1'); await pg.wait_for_timeout(400); print('shift1', (await pg.evaluate(f"{L}.nav()"))['fit'])
     await pg.screenshot(path='/tmp/t/n1.png')
     # celular: un dedo en el vacío mueve

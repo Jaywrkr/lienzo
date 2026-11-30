@@ -1,5 +1,6 @@
 # Cambios
 
+- **v115** · Simplify: estilos limpios (−340 líneas muertas, forzados 184→37, verificado en 33 pantallas), menos botones (familias en selector, zoom de 4, sin duplicados), respaldo automático (navegador + carpeta en Chrome), curva de energía arrastrable en SET, tira del arreglo en los decks, medidor de cuadros/s en AVANZADO.
 - **v114** · Estable: escenas guardadas compactas (4 veces menos peso), aviso si no se puede guardar, solo se dibuja lo que está en pantalla, cabezal en el arreglo, barritas de familias en las canciones chicas, botones más altos; las pruebas automáticas ahora viven en el repo (pruebas/).
 - **v113** · Diez canciones nuevas inspiradas en el MYTHICALSET (lo-fi house, minimal, tech house, acid y dark disco, UK breaks, hard groove, afro deep; 1A→10A) y géneros LO-FI HOUSE y DARK DISCO.
 - **v112** · Cinco canciones de minimal con groove (GRANO, MADERA, LUPA, HILO, PULSO; 8A→12A) y el género MINIMAL GROOVE (minimal con swing).
