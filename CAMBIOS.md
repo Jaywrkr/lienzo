@@ -1,5 +1,17 @@
 # Cambios
 
+- **v115** · Simplify: estilos limpios (−340 líneas muertas, forzados 184→37, verificado en 33 pantallas), menos botones (familias en selector, zoom de 4, sin duplicados), respaldo automático (navegador + carpeta en Chrome), curva de energía arrastrable en SET, tira del arreglo en los decks, medidor de cuadros/s en AVANZADO.
+- **v114** · Estable: escenas guardadas compactas (4 veces menos peso), aviso si no se puede guardar, solo se dibuja lo que está en pantalla, cabezal en el arreglo, barritas de familias en las canciones chicas, botones más altos; las pruebas automáticas ahora viven en el repo (pruebas/).
+- **v113** · Diez canciones nuevas inspiradas en el MYTHICALSET (lo-fi house, minimal, tech house, acid y dark disco, UK breaks, hard groove, afro deep; 1A→10A) y géneros LO-FI HOUSE y DARK DISCO.
+- **v112** · Cinco canciones de minimal con groove (GRANO, MADERA, LUPA, HILO, PULSO; 8A→12A) y el género MINIMAL GROOVE (minimal con swing).
+- **v111** · Cabina fluida: la memoria de sonidos ya no se borra entera (era lo que trababa al pasar de canción), deck apagado no trabaja, sala compartida, más margen al programar; paneles A · MEZCLA · B se unen en consola (⧉) o se separan con imán.
+- **v110** · Producto: tres espacios ESTUDIO / SET / CABINA; celular solo para crear con pestañas al pulgar; panel de la canción y arreglo con largo por escena; ARMAR ESCENAS; SET con orden, flechas, energía y transiciones; CABINA con frase grande y medidor; MOTOR/AUTO/VIVO en AVANZADO.
+- **v109** · Modo CDJ: decks A | B lado a lado (flotantes en la compu), cada deck con su lista de canciones y recomendadas por Camelot, botón SIGUE; código y color Camelot en el mapa y el set; mover una canción entera; dos canciones nuevas (NEÓN tech house, RAÍZ afro house).
+- **v108** · Dos canciones de club ya armadas en NUEVA CANCIÓN (♫ BERLÍN techno 132 y ♫ HORIZONTE melódico 122), cada una con 8 escenas en cadena; segunda tanda de identidad de sonidos (claps, kick techno, voces, synthwave).
+- **v107** · Transición por CAPAS: la canción que entra llega por familias y kick + bajo cambian juntos en el compás exacto de la mitad; FUNDIDO sigue disponible.
+- **v106** · Exportar a Ableton: 8 compases de la canción en un ZIP con mezcla, stems y MIDI (una pista por figura, batería GM, tonos con la progresión), con instrucciones.
+- **v105** · Copiloto en TOCAR: plan de transición calculado (largo y banda a cortar), MEZCLAR ▸ la hace sola desde el 1 de la frase y CADENA arma el set completo.
+- **v104** · Rueda del set: ORDENAR con curva de energía, tono y tempo; FLUIDEZ del set; signos de transición; RUEDA EN EL MAPA (ángulo = tono, afuera = energía); + PUENTE entre canciones lejanas.
 - **v103** · Navegar como Figma/TouchDesigner: rueda = zoom donde apuntas, trackpad mueve y pellizco acerca, espacio o botón del medio arrastran, un dedo en el vacío mueve en el celular, doble toque entra a la canción, barra de zoom.
 - **v102** · Rediseño con signos: SET de canciones (sellos con tempo, tono, energía y salud), nueva canción con base en un toque, radiografía en signos, un solo acento naranja y ayuda sutil (?) con leyenda de signos.
 - **v101** · Radiografía de la canción (choques, tensión, ritmo, cambio, balance) con arreglos de un toque. Arreglo de fondo: dentro de un barrio el sonido depende de la posición dentro del barrio, no del lugar del mapa; el kick nuevo de cada canción cae en el tiempo.
