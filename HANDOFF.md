@@ -1,6 +1,6 @@
 # Handoff
 
-- Estado: v115 en la rama `claude/simplify` (incluye v98 a v114).
+- Estado: v116 en la rama `claude/sin-silencio` (incluye v98 a v115).
 - Se trabaja con parches sobre `src/main.js` y `src/engine.js`; `build.py` mete `src/main.js` en el lugar de `/*MAIN*/` de `src/page.html` (ya no se pega a mano).
 - Pruebas: abrir `public/` con un servidor local y usar `window.__lienzo` (API de prueba) desde Playwright, en celular (390×760) y compu (1280×800 / 1440×900).
 - Guardado: localStorage (claves `lienzo-*`) + nube: `api/canciones.js` (función de Vercel) guarda cada canción en Vercel Blob en `lienzo/<sha256 del código>/<id>.json`. El cliente usa un adaptador `nubeDB(code)` con la misma forma que el db del artefacto (collection/doc/set/delete). Código en localStorage `lienzo-codigo`. Necesita la variable `BLOB_READ_WRITE_TOKEN` (la pone Vercel al conectar el almacenamiento). Prueba local: servidor con `@vercel/blob` falso.
@@ -39,3 +39,5 @@
 - Respaldo (v115): IndexedDB `lienzo-respaldo` (stores `r` con {t,n,f,s: lzSnap} — últimas 30 — y `k` con el handle de carpeta). `rspGuardar()` cada 2 min y al ocultar la pestaña, solo si cambió la huella. `rspCarpeta()` usa showDirectoryPicker (Chrome escritorio) y escribe lienzo-respaldo.json + lienzo-AAAAMMDD.json. UI en #misp: RESPALDOS (#lzrl) y CARPETA AUTOMÁTICA.
 - SET (v115): los rect `[data-i]` del SVG de #setp se arrastran en horizontal → reordenan BAR; toque sin mover = entrar a la canción.
 - CABINA (v115): `.mze` es la tira del arreglo (flexGrow = largo, `--e` energía, `--p` avance). FPS: `#fps` visible con `.avz`.
+- Silencio (v116): causa = deck en espera de frase (`MZ.esp`) + crossfader hacia él → `bzX` daba 0 a los dos. Ahora `bzX`/`deckCalla` dan sonido completo al otro deck mientras uno espera; `mzCompas` suelta al que espera en el próximo compás si el crossfader lo pide. Salvavidas: muestreo de `an` cada 100 ms; cada 1 s, si NaN o silencio con figuras que deberían sonar (8 s) → `audioRehace()` (cierra el contexto y vuelve a arrancar). Prueba: `pruebas/silencio116.py N` (N minutos de cabina, LOOP y NaN inyectado con `__lienzo.romper()`).
+- LOOP (v116): `LOOPZ[z]` = índice de la sección en loop; el ARREGLO no avanza esa canción. Clic en una sección del deck = loop; clic otra vez = suelta. Clase `.loop` + `data-l='⟳'`.
