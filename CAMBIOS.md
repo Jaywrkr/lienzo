@@ -1,5 +1,6 @@
 # Cambios
 
+- **v113** · Diez canciones nuevas inspiradas en el MYTHICALSET (lo-fi house, minimal, tech house, acid y dark disco, UK breaks, hard groove, afro deep; 1A→10A) y géneros LO-FI HOUSE y DARK DISCO.
 - **v112** · Cinco canciones de minimal con groove (GRANO, MADERA, LUPA, HILO, PULSO; 8A→12A) y el género MINIMAL GROOVE (minimal con swing).
 - **v111** · Cabina fluida: la memoria de sonidos ya no se borra entera (era lo que trababa al pasar de canción), deck apagado no trabaja, sala compartida, más margen al programar; paneles A · MEZCLA · B se unen en consola (⧉) o se separan con imán.
 - **v110** · Producto: tres espacios ESTUDIO / SET / CABINA; celular solo para crear con pestañas al pulgar; panel de la canción y arreglo con largo por escena; ARMAR ESCENAS; SET con orden, flechas, energía y transiciones; CABINA con frase grande y medidor; MOTOR/AUTO/VIVO en AVANZADO.
