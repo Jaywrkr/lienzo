@@ -1,6 +1,6 @@
 # Handoff
 
-- Estado: v109 en la rama `claude/cdj` (incluye v98 a v108).
+- Estado: v110 en la rama `claude/producto` (incluye v98 a v109).
 - Se trabaja con parches sobre `src/main.js` y `src/engine.js`; `build.py` mete `src/main.js` en el lugar de `/*MAIN*/` de `src/page.html` (ya no se pega a mano).
 - Pruebas: abrir `public/` con un servidor local y usar `window.__lienzo` (API de prueba) desde Playwright, en celular (390×760) y compu (1280×800 / 1440×900).
 - Guardado: localStorage (claves `lienzo-*`) + nube: `api/canciones.js` (función de Vercel) guarda cada canción en Vercel Blob en `lienzo/<sha256 del código>/<id>.json`. El cliente usa un adaptador `nubeDB(code)` con la misma forma que el db del artefacto (collection/doc/set/delete). Código en localStorage `lienzo-codigo`. Necesita la variable `BLOB_READ_WRITE_TOKEN` (la pone Vercel al conectar el almacenamiento). Prueba local: servidor con `@vercel/blob` falso.
@@ -23,3 +23,8 @@
 - Camelot (v109): `camelot(b)` → {n, l, code, col}; `camVecino` 2/1/0; `camLineas()` dibuja las líneas; chip en la etiqueta del barrio y en las tarjetas del set (oculto en celular, ahí se ve el color en la ruedita).
 - Mover canción (v109): `barHit` agarra por el nombre o el borde; BDRAG lleva sus figuras (`fs`) y empuja para no pisar otro barrio.
 - Demos (v109): `DEMOS.neon` (tech, 6A) y `DEMOS.raiz` (afro, 7A).
+- Espacios (v110): `VISTA` estudio|set|cabina (localStorage `lienzo-vista`), `vista(v)`; cabina = MODO tocar. Clases en .app: `vest`, `vset`, `tocar`. Celular (`.cel`) siempre estudio: `paintSetCel` (◀ canción ▶ +) y `#ctab` (SONIDOS/PASOS/ESCENAS/GRABAR).
+- Estudio compu (v110): `paintCanc()` arma `#cancp` en #insp cuando no hay figura elegida. Escenas con `n` y `len` (ESCNOM, ESCLEN); el ARREGLO (CAD on/off) avanza por el `len` de la escena que suena; `<em>` en cada escena cambia el largo 4/8/16/32. `escArmar(z)` arma 8 escenas por familias (kick/per/baj/aco/mel/otro; RIS = risers solo en subida/break).
+- SET (v110): `setVistaEntra/Sale`, `setEncuadre`, `ordenDibuja` (número y flechas, naranja si `pasoBien` falla), `paintSetP()` en `#setp` (fluidez, minutos, curva SVG, ORDENAR, transiciones con PUENTE). ORDENAR salió del #set en la compu.
+- CABINA (v110): `cabEncuadre`, `#mzfn` (compases a la frase), `mzLoud()` medidor SALA con `an`; `.mzs` SIGUIENTE oculto (sigue existiendo para MIDI).
+- AVANZADO (v110): clase `.avz` (localStorage `lienzo-avanzado`) muestra #mot, #autob, #viv.

@@ -1,7 +1,7 @@
 """Arma public/index.html desde src/ (página + motor + núcleo del ácido) y agrega lo de app instalable.
 Uso: python3 build.py   (sube VERSION y la caché del service worker en cada cambio)"""
 import re, pathlib
-VERSION = 'v109'
+VERSION = 'v110'
 R = pathlib.Path(__file__).parent
 page = (R / 'src/page.html').read_text()
 page = re.sub(r'LIENZO <span>· v[0-9]+[^<]*</span>', f'LIENZO <span>· {VERSION}</span>', page, count=1)

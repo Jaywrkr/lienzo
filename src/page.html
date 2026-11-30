@@ -512,6 +512,86 @@ html,body{overflow:clip}
 #mz.flot .mzp.min>:not(.mzgr){display:none!important}
 #mz.flot .mzp.min .mzgr{margin-bottom:-10px}
 #mz.flot .mzb{max-height:210px}
+/* v110: producto — tres espacios, celular de estudio */
+#uso button{min-width:72px}
+#ctab{display:none}
+.cel #ctab{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:6px 0 4px}
+.cel #ctab button{height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1px solid var(--line);color:var(--ink);font-size:8.5px;letter-spacing:.12em}
+.cel #ctab b{font-weight:400;font-size:14px;line-height:1}
+.cel #ctab .rec{color:var(--hot);border-color:var(--hot)}
+.cel #ctab button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.cel #viv{display:none!important}
+#set.celp{display:flex;flex-direction:column!important;gap:6px;padding:6px 0 6px}
+#set .cpil{display:grid;grid-template-columns:44px minmax(0,1fr) 44px 44px;gap:4px}
+#set .cpil button{height:44px;border:1px solid var(--line);color:var(--ink);font-size:11px;letter-spacing:.08em}
+#set .cpil .cpv:disabled{color:var(--line)}
+#set .cpil .cpm{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;padding:0 10px;text-align:left}
+#set .cpil .cpm i{font-style:normal;font-size:9px;color:var(--bg);padding:2px 4px}
+#set .cpil .cpm b{font-weight:400;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#set .cpil .cpm span{color:var(--mute)}
+#set .cpil .cpn{font-size:18px;border-style:dashed}
+#set.celp .scg{display:none;flex-wrap:wrap;gap:4px}
+#set.celp .scg.on{display:flex}
+#set.celp .scg button{height:40px;padding:0 10px;border:1px solid var(--line);color:var(--ink);font-size:10px;letter-spacing:.08em}
+#set.celp .scg .demo{color:var(--hot);border-color:var(--hot)}
+/* v110: estudio, set y cabina en la compu */
+.est .insph{display:none}
+#cancp,#setp{display:none;flex-direction:column;gap:9px;padding:2px 0 14px;margin-bottom:12px;border-bottom:1px solid var(--line)}
+.est.vest #cancp{display:flex}
+#insp:has(#act.on) #cancp{display:none!important}
+.est.vset #setp{display:flex}
+.est.vset #act,.est.vset #edp,.est.vset #rx{display:none!important}
+.est.vset #masg,.est.tocar #masg{display:none!important}
+.est.vset #esc,.est.vset #suelo{display:none!important}
+.est #set .sco-b,.est #set .sco{display:none!important}
+.est.vest #set .tr,.est.vest #set .seth b{display:none!important}
+#cancp .cpt,#setp .cpt{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;letter-spacing:.1em;color:var(--ink)}
+#cancp .cpt b{font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cancp button,#setp button{height:30px;border:1px solid var(--line);color:var(--ink);font-size:9.5px;letter-spacing:.1em;padding:0 9px;white-space:nowrap}
+#cancp button.on,#setp button.on{border-color:var(--hot);color:var(--hot)}
+#cancp .cpd{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#cancp .cpd i{font-style:normal;font-size:10px;color:var(--bg);padding:6px 7px}
+#cancp .cpr{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:end;font-size:9px;letter-spacing:.12em;color:var(--mute)}
+#cancp .cpr b{font-weight:400;color:var(--ink);font-size:11px}
+#cancp .cpe{display:flex;gap:2px;align-items:flex-end}
+#cancp .cpe i{width:5px;background:var(--line);display:block}
+#cancp .cpe i.on{background:var(--ink)}
+#cancp .cps,#setp .cps{font-size:9px;letter-spacing:.14em;color:var(--mute);margin-top:4px}
+#cancp .cpb,#setp .cpb{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+#cancp .cph{font-size:9px;letter-spacing:.1em;color:var(--mute)}
+#cancp .cph.ok{color:var(--ink)}
+#cancp .cph.x{color:var(--hot)}
+#cancp p,#setp p{font-size:10px;line-height:1.6;color:var(--mute);margin:0}
+#setp .spf{display:flex;align-items:center;gap:12px}
+#setp .spf b{font-weight:300;font-size:34px;letter-spacing:.02em;color:var(--ink)}
+#setp .spf b.x{color:var(--hot)}
+#setp .spf span{font-size:9px;letter-spacing:.14em;color:var(--mute);line-height:1.6}
+#setp .sptl{display:flex;flex-direction:column;gap:4px;max-height:240px;overflow:auto;scrollbar-width:thin;scrollbar-color:#3a3a3a transparent}
+#setp .spt{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;font-size:9.5px;letter-spacing:.06em;color:var(--ink)}
+#setp .spt>span:first-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#setp .spt .ok{display:flex;gap:2px}
+#setp .spt .ok i{width:8px;height:8px;background:var(--ink);display:block}
+#setp .spt .ok i.x{background:var(--hot)}
+#setp .spt button{height:22px;border-color:var(--hot);color:var(--hot);font-size:8.5px}
+.est #esc button{display:flex;align-items:center;gap:6px;padding:0 6px!important;overflow:hidden;justify-content:flex-start;height:26px}
+.est #esc button b{font-weight:400}
+.est #esc button span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left;font-size:8.5px;letter-spacing:.1em}
+.est #esc button em{font-style:normal;font-size:8px;opacity:.7;border:1px solid currentColor;padding:1px 3px;cursor:pointer}
+.est #esc #cad,.est #esc #autob{justify-content:center}
+#mz .mzs{display:none!important}
+#mz #mzfn{font-weight:300;font-size:22px;min-width:22px;text-align:center;color:var(--ink);line-height:1}
+#mz #mzfn.uno{color:var(--hot)}
+#mz .mzlu{display:grid;grid-template-columns:auto 1fr 44px;gap:8px;align-items:center;font-size:8.5px;letter-spacing:.14em;color:var(--mute)}
+#mz .mzlu div{position:relative;height:6px;background:var(--line)}
+#mz .mzlu i{position:absolute;left:0;top:0;bottom:0;background:var(--ink);display:block;transition:width .12s}
+#mz .mzlu i.alto{background:var(--hot)}
+#mz .mzlu u{position:absolute;left:63%;width:20%;top:-2px;bottom:-2px;border:1px solid #6a675f;text-decoration:none}
+#mz .mzlu b{font-weight:400;color:var(--ink);text-align:right}
+#mz .mzk{display:none;font-size:8px;letter-spacing:.1em;color:var(--mute)}
+#mz.flot .mzk{display:block}
+.app:not(.avz) #mot,.app:not(.avz) #autob,.app:not(.avz) #viv{display:none!important}
+.est.tocar #esc,.est.tocar #suelo{display:none!important}
+#mz .mzh span{white-space:nowrap}
 </style>
 </head>
 <body>
