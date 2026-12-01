@@ -383,8 +383,18 @@ def ajustar_sinte(rol, h, f, semilla=7, pruebas=48):
 
 
 # ---------------- 6. armar el paquete ----------------
-def traducir(ruta, nombre=None, aviso=nada):
-    nombre = (nombre or os.path.splitext(os.path.basename(ruta))[0]).strip()
+def limpiar_nombre(t):
+    t = re.sub(r'[_]+', ' ', t)
+    t = re.sub(r'[\(\[].*?[\)\]]', ' ', t)          # (Official Video), [Remix]…
+    t = re.sub(r'(?i)\b(official|music|lyrics?|video|audio|visualizer|hd|4k)\b', ' ', t)
+    if ' - ' in t: t = t.split(' - ', 1)[1]           # 'Artista - Título' → título
+    t = re.sub(r'\s+', ' ', t).strip(' -')
+    return t[:20].strip() or 'CANCIÓN'
+
+
+def traducir(ruta, nombre=None, aviso=nada, archivo=None):
+    archivo = archivo or os.path.basename(ruta)
+    nombre = limpiar_nombre(nombre or os.path.splitext(archivo)[0])
     aviso('leyendo el audio', 5)
     y2, _ = librosa.load(ruta, sr=SR, mono=False)
     if y2.ndim == 1: y2 = y2[None]
@@ -423,6 +433,15 @@ def traducir(ruta, nombre=None, aviso=nada):
 
     aviso('dividiendo en partes', 60)
     segs, barras = secciones(pistas, bts, fase)
+    # tono por sección: si la canción cambia de tono, gana el que dura más (empate → el del principio)
+    arm = pistas['bajo'] + pistas['resto']; votos = collections.Counter(); primero = {}
+    for i, (a, b) in enumerate(segs):
+        t0, t1 = barras[a], (barras[b] if b < len(barras) else len(y) / SR)
+        tramo_ = arm[int(t0 * SR):int(t1 * SR)]
+        if len(tramo_) < SR * 4 or rms(tramo_) < 1e-4: continue
+        k_ = tonalidad(tramo_); votos[k_] += (t1 - t0); primero.setdefault(k_, i)
+    if votos:
+        pc, mayor = max(votos, key=lambda k_: (round(votos[k_], 1), -primero[k_]))
 
     # notas del bajo y de la línea (Basic Pitch si está instalado)
     aviso('leyendo notas', 65)
@@ -436,8 +455,10 @@ def traducir(ruta, nombre=None, aviso=nada):
         for k, (lo, hi) in (('bajo', (30, 250)), ('resto', (150, 2000))):
             tmp = tempfile.NamedTemporaryFile(suffix='.wav', delete=False); tmp.close()
             sf.write(tmp.name, pistas[k], SR)
-            _, _, ns = predict(tmp.name, modelo, onset_threshold=.5, frame_threshold=.3, minimum_note_length=80,
-                               minimum_frequency=lo, maximum_frequency=hi)
+            import contextlib, io
+            with contextlib.redirect_stdout(io.StringIO()):
+                _, _, ns = predict(tmp.name, modelo, onset_threshold=.5, frame_threshold=.3, minimum_note_length=80,
+                                   minimum_frequency=lo, maximum_frequency=hi)
             os.unlink(tmp.name)
             notas[k] = [(float(s), float(e), int(p)) for s, e, p, a, _ in ns]
     except Exception:
@@ -519,6 +540,13 @@ def traducir(ruta, nombre=None, aviso=nada):
             figs[kk] = [ty or 'pad', v, 5, 0, vol, round(x + dx, 2), round(yy - dx, 2), p, fr, fx]
             meta[kk] = {'rol': rol, 'secs': secs, 'base': [int(q) for q in p.split('|')[0].split()]}
             for i in secs: esc[i].append(kk)
+    # una figura de batería que repite exacto los pasos de otra más importante (en las mismas escenas) es un eco de esa: fuera
+    prioridad = {'kick': 0, 'clap': 1, 'hats': 2, 'perc': 3}
+    bat = sorted([k for k, m in meta.items() if m['rol'] in prioridad], key=lambda k: (prioridad[meta[k]['rol']], k))
+    for i, a in enumerate(bat):
+        for b in bat[i + 1:]:
+            if b in meta and a in meta and meta[a]['rol'] != meta[b]['rol'] and set(meta[a]['base']) == set(meta[b]['base']) and set(meta[b]['secs']) <= set(meta[a]['secs']):
+                figs.pop(b, None); meta.pop(b, None); esc = [[k for k in e if k != b] for e in esc]
     # timbre: cada figura toma el sonido del Lienzo que más se parece a lo que suena en el track
     aviso('comparando timbres con los sonidos del lienzo', 82)
     base = slug(nombre, 9); elegidos = {}
@@ -586,7 +614,7 @@ def traducir(ruta, nombre=None, aviso=nada):
 
     aviso('listo', 100)
     pq = {'formato': 'lienzo-paquete', 'v': 1,
-          'origen': 'traducido de "' + os.path.basename(ruta) + '" con el Traductor (' + metodo + '): groove, tempo, tono y estructura; sonidos propios',
+          'origen': 'traducido de "' + archivo + '" con el Traductor (' + metodo + '): groove, tempo, tono y estructura; sonidos propios',
           'cancion': {'n': nombre.upper()[:20], 'g': SUELO_NOM[su], 'su': su, 'key': key_lienzo(pc), 'maj': bool(mayor),
                       'f': figs, 'esc': [' '.join(dict.fromkeys(e)) for e in esc], 'nom': nom, 'len': lens},
           'instrumentos': nuevos}

@@ -1,26 +1,36 @@
 """TRADUCTOR · app local. Abre http://localhost:8797 en tu navegador. Todo corre en tu compu.
 Uso: python servidor.py   (o doble clic en abrir.bat / abrir.command)"""
-import json, os, sys, threading, tempfile, webbrowser, uuid, traceback, re
+import json, os, sys, threading, tempfile, webbrowser, uuid, traceback, re, warnings, logging
+# la ventana negra solo muestra lo útil (los avisos de las librerías no son errores)
+warnings.filterwarnings('ignore')
+logging.basicConfig(level=logging.ERROR)
+for _n in ('', 'root', 'huggingface_hub', 'numba', 'basic_pitch', 'librosa'): logging.getLogger(_n).setLevel(logging.ERROR)
+os.environ.setdefault('HF_HUB_DISABLE_PROGRESS_BARS', '1'); os.environ.setdefault('TF_CPP_MIN_LOG_LEVEL', '3')
+os.environ.setdefault('PYTHONWARNINGS', 'ignore')
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 PUERTO = int(os.environ.get('TRADUCTOR_PUERTO', '8797'))
 TRABAJOS = {}   # id → {estado, avance, mensaje, resumen, paquete, error}
 LOCK = threading.Lock()
-VERSION = '1.2'
+VERSION = '1.3'
 
 
-def trabajar(tid, ruta, nombre):
+def trabajar(tid, ruta, nombre, archivo=None):
     def aviso(m, p=None):
         with LOCK:
             TRABAJOS[tid]['mensaje'] = m
             if p is not None: TRABAJOS[tid]['avance'] = p
+        print(f'  {TRABAJOS[tid].get("avance", 0):>3}%  {m}', flush=True)
     try:
         import traductor
-        pq, res = traductor.traducir(ruta, nombre, aviso)
+        print(f'\nTraduciendo: {archivo or nombre}', flush=True)
+        pq, res = traductor.traducir(ruta, nombre, aviso, archivo)
+        print(f'  listo: {res["nombre"]} · {res["tempo"]} BPM · {res["tono"]}', flush=True)
         with LOCK: TRABAJOS[tid].update(estado='listo', avance=100, resumen=res, paquete=pq, mensaje='listo')
     except Exception as e:
         traceback.print_exc()
+        print('  ERROR:', e, flush=True)
         with LOCK: TRABAJOS[tid].update(estado='error', error=str(e), mensaje='no se pudo traducir: ' + str(e))
     finally:
         try: os.unlink(ruta)
@@ -64,7 +74,10 @@ class H(BaseHTTPRequestHandler):
         nombre = self.headers.get('X-Nombre', '')
         try: nombre = bytes(nombre, 'latin-1').decode('utf-8')
         except Exception: pass
-        ext = os.path.splitext(self.headers.get('X-Archivo', 'cancion.mp3'))[1].lower()
+        archivo = self.headers.get('X-Archivo', 'cancion.mp3')
+        try: archivo = bytes(archivo, 'latin-1').decode('utf-8')
+        except Exception: pass
+        ext = os.path.splitext(archivo)[1].lower()
         if ext not in ('.mp3', '.wav', '.flac', '.m4a', '.aiff', '.aif', '.ogg'): ext = '.mp3'
         tmp = tempfile.NamedTemporaryFile(suffix=ext, delete=False)
         falta = n
@@ -75,7 +88,7 @@ class H(BaseHTTPRequestHandler):
         tmp.close()
         tid = uuid.uuid4().hex
         with LOCK: TRABAJOS[tid] = {'estado': 'trabajando', 'avance': 1, 'mensaje': 'empezando'}
-        threading.Thread(target=trabajar, args=(tid, tmp.name, nombre.strip() or None), daemon=True).start()
+        threading.Thread(target=trabajar, args=(tid, tmp.name, nombre.strip() or None, os.path.basename(archivo)), daemon=True).start()
         self.enviar(200, {'id': tid})
 
 
