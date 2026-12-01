@@ -109,14 +109,24 @@ def pulso(y, mezcla=None):
         ts = np.arange(t0, len(y) / SR, ibi); ix = np.round(ts * SR / hop).astype(int); ix = ix[(ix > 1) & (ix < len(ek) - 3)]
         return float(sum(ek[i - 1:i + 3].max() for i in ix))
     # afinar tempo y fase juntos: la grilla de semicorcheas que mejor cae sobre todos los golpes de la canción
-    dur_s = len(y) / SR; mejor = (-1, ibi, 0)
-    for ib in ibi * (1 + np.linspace(-.005, .005, 101)):
-        st = ib / 4
-        for ph in np.linspace(0, st, 12, endpoint=False):
-            ix = np.round(np.arange(ph, dur_s, st) * SR / hop).astype(int); ix = ix[ix < len(oenv)]
-            sc = float(oenv[ix].mean())
-            if sc > mejor[0]: mejor = (sc, ib, ph)
+    dur_s = len(y) / SR
+    def buscar(centro, ancho, n):
+        mejor = (-1, centro, 0)
+        for ib in centro * (1 + np.linspace(-ancho, ancho, n)):
+            st = ib / 4
+            for ph in np.linspace(0, st, 12, endpoint=False):
+                ix = np.round(np.arange(ph, dur_s, st) * SR / hop).astype(int); ix = ix[ix < len(oenv)]
+                sc = float(oenv[ix].mean())
+                if sc > mejor[0]: mejor = (sc, ib, ph)
+        return mejor
+    mejor = buscar(ibi, .02, 81)              # primero amplio (±2 %): la recta puede quedar corrida
+    mejor = buscar(mejor[1], .002, 41)        # después fino (±0,2 %)
     _, ibi, ph = mejor; tempo = 60 / ibi
+    # la grilla va donde EMPIEZAN los golpes (no donde la curva de ataque llega a su pico)
+    on = librosa.onset.onset_detect(onset_envelope=oenv, sr=SR, hop_length=hop, units='time', backtrack=True)
+    if len(on) > 8:
+        st = ibi / 4; res = ((on - ph + st / 2) % st) - st / 2
+        ph = (ph + float(np.median(res))) % st
     # cuál de las 4 semicorcheas es el pulso: donde caen juntos el kick y los golpes fuertes (clap/caja)
     def en_pulsos(e, t0):
         ix = np.round(np.arange(t0, dur_s, ibi) * SR / hop).astype(int); ix = ix[(ix > 1) & (ix < len(e) - 3)]
@@ -240,7 +250,7 @@ def matriz(env, steps, fase, a_bar, b_bar):
     return M, D
 
 
-def pasos_seccion(env, steps, fase, a_bar, b_bar):
+def pasos_seccion(env, steps, fase, a_bar, b_bar, corte=.5):
     """devuelve (pasos con vueltas, contraste, swing) — el patrón que se repite en la sección"""
     if b_bar - a_bar <= 0: return None, 0, 0
     M, D = matriz(env, steps, fase, a_bar, b_bar)
@@ -249,11 +259,11 @@ def pasos_seccion(env, steps, fase, a_bar, b_bar):
     contraste = v.max() / (np.median(v) + 1e-9)
     if contraste < 1.6: return None, contraste, 0     # sin golpes claros: no hay instrumento aquí
     r = (v - v.min()) / (v.max() - v.min() + 1e-9)
-    base = [k for k in range(16) if r[k] > .5]
+    base = [k for k in range(16) if r[k] > corte]
     filas = [base]
     if len(M) >= 4:
         vr = M[3::4].mean(0); rr = (vr - vr.min()) / (vr.max() - vr.min() + 1e-9)
-        rem = [k for k in range(16) if rr[k] > .5]
+        rem = [k for k in range(16) if rr[k] > corte]
         if rem and rem != base and len(set(rem) ^ set(base)) >= 2: filas = [base, base, base, rem]
     th = np.percentile(M, 70)
     odd = D[:, 1::2][M[:, 1::2] > th]; ev = D[:, 0::2][M[:, 0::2] > th]
@@ -398,9 +408,13 @@ def traducir(ruta, nombre=None, aviso=nada):
         import timbre
         roles_b, fuerza = timbre.golpes_por_papel(B, steps, plant)
         n = len(G['kick'])
+        parte = fuerza / (fuerza.sum(1, keepdims=True) + 1e-9)
         for k, r in enumerate(roles_b):
             e = np.zeros(n); ix = np.round(steps * SR / 256).astype(int); ok_ = ix < n
-            e[ix[ok_]] = fuerza[ok_, k]; G[r] = e
+            v = fuerza[:, k] * (parte[:, k] >= .3) if r == 'perc' else fuerza[:, k]   # la perc es el cajón de sastre: solo cuenta si el golpe es suyo
+            e[ix[ok_]] = v[ok_]; G[r] = e
+        kfz = fuerza[:, roles_b.index('kick')]
+        kick_fuerte = (parte[:, roles_b.index('kick')] > .5) & (kfz > np.percentile(kfz, 70))
     hop_t = lambda e: np.arange(len(e)) * 256 / SR
     # fase del compás: el clap/caja en los tiempos 2 y 4
     def en(e, t):
@@ -438,6 +452,13 @@ def traducir(ruta, nombre=None, aviso=nada):
     # el ritmo sale de los ataques (más fiable en lo grave); las notas sirven para el tono y el timbre
     G['bajo'] = envolvente(pistas['bajo'])
     G['linea'] = envolvente(pistas['resto'], 300, 3000)
+    if metodo == 'filtros' and plant:
+        # sin Demucs, la cola del kick se cuela en el bajo y en la línea: se apaga ahí donde pega el kick
+        ixs = np.round(steps * SR / 256).astype(int)
+        for j in np.where(kick_fuerte)[0]:
+            i0 = ixs[j]
+            for k_ in ('bajo', 'linea'):
+                if i0 < len(G[k_]): G[k_][max(0, i0 - 4):i0 + 8] *= .15
     G['voz'] = envolvente(pistas['voz'], 200, 4000) if rms(pistas['voz']) > .005 else np.zeros(nE)
 
     # energía por sección y por pista
@@ -470,7 +491,8 @@ def traducir(ruta, nombre=None, aviso=nada):
         patrones = {}
         for i, s in enumerate(segs):
             if E[fam_pista[rol]][i] < .2 * total_energia[fam_pista[rol]]: continue
-            p, pres, sw = pasos_seccion(env, steps, fase, s[0], s[1])
+            p, pres, sw = pasos_seccion(env, steps, fase, s[0], s[1], .3 if (rol in ('kick', 'clap', 'hats', 'perc') and plant) else .5)   # con la batería separada por papel, los golpes suaves también cuentan
+            if os.environ.get('TRADUCTOR_DEBUG'): print('[debug]', rol, 'sección', i, 'compases', s, '→', p, 'contraste', round(float(pres), 2), flush=True)
             if not p: continue
             if rol == 'hats': sw_tot.append(sw)
             patrones.setdefault(p, []).append(i)
@@ -478,9 +500,11 @@ def traducir(ruta, nombre=None, aviso=nada):
         conj = lambda p: set(int(q) for q in p.split('|')[0].split())
         orden = sorted(patrones.items(), key=lambda kv: -sum(segs[i][1] - segs[i][0] for i in kv[1]))
         kept = [orden[0][0]]
-        for p, _ in orden[1:]:
+        for p, secs2 in orden[1:]:
             a, b = conj(p), conj(kept[0])
-            if len(a ^ b) / max(1, len(a | b)) > .45: kept.append(p); break   # un segundo patrón solo si es bastante distinto
+            largo2 = sum(segs[i][1] - segs[i][0] for i in secs2)
+            # un segundo patrón solo si es bastante distinto Y suena un buen rato (no por un ruido de una sección)
+            if len(a ^ b) / max(1, len(a | b)) > .45 and len(secs2) >= 2 and largo2 >= 16: kept.append(p); break
         asign = {}
         for p, secs in patrones.items():
             mejor = min(range(len(kept)), key=lambda n: len(conj(p) ^ conj(kept[n])))

@@ -145,15 +145,15 @@ def golpes_por_papel(x, tiempos, plantillas):
     from scipy.optimize import nnls
     roles = list(plantillas)
     W = np.concatenate([np.array(plantillas[r]) for r in roles], 0).T          # NMEL × átomos
-    W = W / (np.linalg.norm(W, axis=0, keepdims=True) + 1e-12)
+    W = W / (W.sum(0, keepdims=True) + 1e-12)   # cada plantilla suma 1: el coeficiente = cuánta energía aporta ese papel
     dueno = np.concatenate([[i] * len(plantillas[r]) for i, r in enumerate(roles)])
     hop = 256
     M = librosa.feature.melspectrogram(y=np.asarray(x, dtype=np.float32), sr=SR, n_fft=2048, hop_length=hop, n_mels=NMEL, power=1.0)
     out = np.zeros((len(tiempos), len(roles)))
     for j, t in enumerate(tiempos):
         i = int(round(t * SR / hop))
-        if i < 3 or i + 4 >= M.shape[1]: continue
-        nuevo = np.maximum(0, M[:, i:i + 4].max(1) - M[:, i - 3:i - 1].mean(1))
+        if i < 3 or i + 15 >= M.shape[1]: continue
+        nuevo = np.maximum(0, M[:, i:i + 15].mean(1) - M[:, i - 3:i - 1].mean(1))   # lo que entra en los ~90 ms siguientes (igual que las plantillas)
         if nuevo.sum() <= 1e-9: continue
         c, _ = nnls(W, nuevo)
         for k in range(len(roles)): out[j, k] = c[dueno == k].sum()

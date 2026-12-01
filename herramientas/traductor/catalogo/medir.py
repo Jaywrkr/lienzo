@@ -27,8 +27,11 @@ for rol in ('kick', 'clap', 'hats', 'perc'):
     es = []
     for e in idx:
         if e['ty'] in ROLES[rol] and e['ty'] != 'tr909': es.append(espectro_golpe(np.array(datos[e['off']:e['off'] + e['len']])))
-    es = np.array(es); orden = np.argsort((es * np.arange(es.shape[1])).sum(1))
-    plant[rol] = [[round(float(q), 6) for q in es[g].mean(0)] for g in np.array_split(orden, 24)]
+    if rol != 'kick':   # clap/hats/perc con mucho grave se confunden con el kick: fuera de las plantillas
+        import librosa
+        bajo = librosa.mel_frequencies(n_mels=len(es[0]), fmax=22050) < 180
+        es = [v for v in es if v[bajo].sum() / (v.sum() + 1e-12) < .3]
+    plant[rol] = [[round(float(q), 5) for q in v] for v in es]   # cada sonido es una plantilla
 json.dump({'v': 1, 'medidas': NOMBRES, 'roles': cat, 'plantillas': plant},
           open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'catalogo.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
 print('catálogo listo')
