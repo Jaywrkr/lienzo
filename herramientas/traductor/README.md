@@ -30,7 +30,16 @@ La primera vez que separa instrumentos, Demucs baja su modelo (~80 MB): necesita
 | Separar batería, bajo, resto y voz | Demucs (si falla: filtros) |
 | Tempo, compases, partes, tono | Librosa |
 | Notas del bajo y de la línea | Basic Pitch |
-| Sonidos nuevos | sintetizados desde cero con lo que mide del track (tono, cola, brillo) |
+| Qué papel suena en cada golpe | plantillas de los sonidos del Lienzo (NNLS) |
+| **Qué sonido del Lienzo usar** | compara la huella de timbre de cada instrumento del track (ataque, cola, brillo, bandas, armónicos…) con las ~2900 variantes del Lienzo y elige la más parecida; muestra el % de parecido |
+| Sonidos nuevos | si el bajo o la línea no se parecen a nada del Lienzo (< 55 %), crea uno desde cero ajustado al timbre del track |
+
+## Catálogo de timbres
+`catalogo.json` guarda la huella de cada sonido del Lienzo, medida con su propio motor. Si el Lienzo cambia o suma sonidos, se regenera desde `catalogo/`:
+```
+node renderizar.cjs ../../../src/engine.js /tmp/cat
+python medir.py /tmp/cat
+```
 
 Formato del paquete: `PAQUETE.md` en la raíz del repo.
 Por consola: `python traductor.py cancion.mp3 salida.paquete.json "NOMBRE"`.

@@ -39,9 +39,13 @@
   .tira div { position:relative; background:#1c1c1a; min-width:24px; display:flex; flex-direction:column; justify-content:flex-end; }
   .tira div i { display:block; background:var(--tx); opacity:.85; }
   .tira div span { position:absolute; top:-18px; left:0; font-size:10px; color:var(--mu); white-space:nowrap; overflow:hidden; max-width:100%; }
-  .chips { display:flex; flex-wrap:wrap; gap:6px; }
-  .chips span { border:1px solid var(--ln); padding:6px 10px; }
-  .chips span.nuevo { border-color:var(--ac); color:var(--ac); }
+  .chips { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:6px; }
+  .chips span { border:1px solid var(--ln); padding:8px 10px; display:flex; flex-direction:column; gap:4px; }
+  .chips span em { font-style:normal; color:var(--mu); font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .chips span i { display:block; height:2px; background:var(--ln); }
+  .chips span i b { display:block; height:2px; background:var(--tx); }
+  .chips span.nuevo { border-color:var(--ac); }
+  .chips span.nuevo i b { background:var(--ac); }
   .nota { color:var(--mu); font-size:12px; }
   .err { color:var(--ac); }
   .estado { color:var(--mu); font-size:11px; letter-spacing:.1em; }
@@ -76,7 +80,7 @@
   <section class="res" id="res">
     <div class="datos" id="datos"></div>
     <div><h2>ESCENAS</h2><div class="tira" id="tira"></div></div>
-    <div><h2>INSTRUMENTOS</h2><div class="chips" id="chips"></div><p class="nota" id="nuevos"></p></div>
+    <div><h2>INSTRUMENTOS · SONIDO DEL LIENZO MÁS PARECIDO</h2><div class="chips" id="chips"></div><p class="nota" id="nuevos"></p></div>
     <div class="fila"><button class="ac" id="bajar">↓ GUARDAR PAQUETE</button><button id="otra">OTRA CANCIÓN</button></div>
     <p class="nota">En el Lienzo: NUEVA CANCIÓN → ↓ IMPORTAR CANCIÓN. Se agrega al set sin borrar nada.</p>
   </section>
@@ -147,8 +151,12 @@ function mostrar(s) {
   }
   $('chips').innerHTML = '';
   for (const i of s.instrumentos) {
-    const c = document.createElement('span'); const base = i.k.replace(/2$/, ''); c.textContent = (ROL[base] || NOMBRE[i.tipo] || i.tipo.toUpperCase()) + (i.k.endsWith('2') ? ' B' : '');
-    if (i.nuevo) c.className = 'nuevo'; c.title = i.tipo + ' · pasos ' + i.pasos + ' · en ' + i.escenas + ' escenas'; $('chips').append(c);
+    const c = document.createElement('span'); const base = i.k.replace(/2$/, '');
+    c.innerHTML = '<strong></strong><em></em><i><b></b></i>';
+    c.querySelector('strong').textContent = (ROL[base] || NOMBRE[i.tipo] || i.tipo.toUpperCase()) + (i.k.endsWith('2') ? ' B' : '') + (i.parecido != null ? ' · ' + i.parecido + '%' : '');
+    c.querySelector('em').textContent = (i.sonido || i.tipo).toUpperCase();
+    c.querySelector('b').style.width = (i.parecido != null ? i.parecido : 0) + '%';
+    if (i.nuevo) c.className = 'nuevo'; c.title = 'sonido del lienzo: ' + (i.sonido || i.tipo) + ' · parecido al track ' + (i.parecido != null ? i.parecido + '%' : '—') + ' · pasos ' + i.pasos + ' · en ' + i.escenas + ' escenas'; $('chips').append(c);
   }
   $('nuevos').textContent = s.sonidos_nuevos.length ? 'Sonidos nuevos que se instalan en MIS SONIDOS: ' + s.sonidos_nuevos.join(', ') : '';
 }

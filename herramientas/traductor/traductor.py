@@ -82,7 +82,7 @@ def separar(y2, aviso):
 
 
 # ---------------- 2. pulso, compases, tono ----------------
-def pulso(y):
+def pulso(y, mezcla=None):
     hop = 256
     oenv = librosa.onset.onset_strength(y=y, sr=SR, hop_length=hop)
     t0, _ = librosa.beat.beat_track(onset_envelope=oenv, sr=SR, hop_length=hop)
@@ -91,7 +91,47 @@ def pulso(y):
     while t0 > 180: t0 /= 2
     _, bfr = librosa.beat.beat_track(onset_envelope=oenv, sr=SR, hop_length=hop, start_bpm=t0, tightness=400)
     bts = librosa.frames_to_time(bfr, sr=SR, hop_length=hop)
-    ibi = float(np.median(np.diff(bts))); tempo = 60 / ibi
+    ibi = float(np.median(np.diff(bts)))
+    # música electrónica = tempo fijo: una recta por todos los pulsos (sin que se corra a mitad de canción)
+    n = np.arange(len(bts), dtype=float); b0 = bts[0]
+    for _ in range(6):   # índice de cada pulso (por si se saltó alguno) y recta, varias vueltas hasta que se asiente
+        n = np.round((bts - b0) / ibi)
+        ibi, b0 = np.polyfit(n, bts, 1); ibi = float(ibi)
+    tempo = 60 / ibi
+    # fase: el kick manda (energía grave real); si no hay kick, los golpes en general
+    lo = filtro(mezcla if mezcla is not None else y, hi=110); r = librosa.feature.rms(y=lo, frame_length=512, hop_length=hop, center=True)[0]   # el kick entero vive en la mezcla
+    ek = np.maximum(0, np.diff(r, prepend=r[0]))          # subidas de energía grave
+    # el kick es grave + golpe a la vez (el bajo sube en lo grave pero sin golpe): se multiplica por el ataque de la batería
+    m = len(min(ek, oenv, key=len)); ok_ = oenv[:m] / (oenv.max() + 1e-9)
+    ek = ek[:m] / (ek.max() + 1e-9) * (.2 + ok_)
+    if ek.max() < 1e-5: ek = oenv
+    def suma(t0):
+        ts = np.arange(t0, len(y) / SR, ibi); ix = np.round(ts * SR / hop).astype(int); ix = ix[(ix > 1) & (ix < len(ek) - 3)]
+        return float(sum(ek[i - 1:i + 3].max() for i in ix))
+    # afinar tempo y fase juntos: la grilla de semicorcheas que mejor cae sobre todos los golpes de la canción
+    dur_s = len(y) / SR; mejor = (-1, ibi, 0)
+    for ib in ibi * (1 + np.linspace(-.005, .005, 101)):
+        st = ib / 4
+        for ph in np.linspace(0, st, 12, endpoint=False):
+            ix = np.round(np.arange(ph, dur_s, st) * SR / hop).astype(int); ix = ix[ix < len(oenv)]
+            sc = float(oenv[ix].mean())
+            if sc > mejor[0]: mejor = (sc, ib, ph)
+    _, ibi, ph = mejor; tempo = 60 / ibi
+    # cuál de las 4 semicorcheas es el pulso: donde caen juntos el kick y los golpes fuertes (clap/caja)
+    def en_pulsos(e, t0):
+        ix = np.round(np.arange(t0, dur_s, ibi) * SR / hop).astype(int); ix = ix[(ix > 1) & (ix < len(e) - 3)]
+        return float(sum(e[i - 1:i + 3].max() for i in ix))
+    ops = [ph + k * ibi / 4 for k in range(4)]
+    sk = np.array([suma(t) for t in ops])
+    # el clap/caja cae siempre en el pulso (2 y 4); el kick a veces va sincopado: si hay clap claro, manda el clap
+    cb = filtro(y, 1200, 5000); rc = librosa.feature.rms(y=cb, frame_length=512, hop_length=hop)[0]
+    ec = np.maximum(0, np.diff(rc, prepend=rc[0]))
+    sc = np.array([en_pulsos(ec, t) for t in ops])
+    if sc.max() > 1.25 * sc.mean():
+        t0 = ops[int(np.argmax(sc / (sc.max() + 1e-9) + .35 * sk / (sk.max() + 1e-9)))]
+    else:
+        t0 = ops[int(np.argmax(sk))]
+    bts = np.arange(t0, len(y) / SR, ibi)
     # la grilla cubre toda la canción: también la intro sin batería y la salida
     antes = np.arange(bts[0] - ibi, -1e-6, -ibi)[::-1]
     despues = np.arange(bts[-1] + ibi, len(y) / SR, ibi)
@@ -244,26 +284,92 @@ def medir_cola(x, on):
     return (float(np.median(colas)) if colas else .4), float(np.clip(np.median(cen) / 4000, 0, 1))
 
 
-def sinte_bajo(f, cola, brillo, desliz):
+def sinte_bajo(f, cola, brillo, desliz, drive=1.6, sr=SRH):
     while f > 120: f /= 2
     while f < 55: f *= 2
-    dur = float(np.clip(cola * 1.3, .3, .95)); t = np.arange(int(SRH * dur)) / SRH
+    dur = float(np.clip(cola * 1.3, .3, .95)); t = np.arange(int(sr * dur)) / sr
     fr = f * (1 + desliz * np.exp(-t / .006))
-    ph = 2 * np.pi * np.cumsum(fr) / SRH
+    ph = 2 * np.pi * np.cumsum(fr) / sr
     y = np.sin(ph) + brillo * .35 * np.sin(2 * ph) + brillo * .15 * np.sin(3 * ph)
     env = np.exp(-t / max(.08, cola * .6)) * np.minimum(1, t / .002)
-    return np.tanh((1.6 + 2 * brillo) * y * env) * np.minimum(1, (dur - t) / .03)
+    return np.tanh((drive + 2 * brillo) * y * env) * np.minimum(1, (dur - t) / .03)
 
 
-def sinte_linea(f, cola, brillo):
+def sinte_linea(f, cola, brillo, ataque=.006, nasal=0., sr=SRH):
     while f > 600: f /= 2
     while f < 150: f *= 2
-    dur = float(np.clip(cola * 1.4, .25, .9)); t = np.arange(int(SRH * dur)) / SRH
+    dur = float(np.clip(cola * 1.4, .25, .9)); t = np.arange(int(sr * dur)) / sr
     ph = 2 * np.pi * f * t
     nh = int(4 + brillo * 16)
-    y = sum(np.sin(k * ph) / (k ** (1.6 - brillo)) for k in range(1, nh + 1))
-    env = np.minimum(1, t / .006) * np.exp(-t / max(.06, cola * .5))
+    y = sum(np.sin(k * ph) / (k ** (1.6 - brillo)) * (1 + nasal * (3 <= k <= 6)) for k in range(1, nh + 1) if k * f < sr / 2)
+    env = np.minimum(1, t / ataque) * np.exp(-t / max(.06, cola * .5))
     return y * env * np.minimum(1, (dur - t) / .03)
+
+
+# ---------------- 5b. elegir por timbre ----------------
+_CAT = None
+
+
+def catalogo():
+    global _CAT
+    if _CAT is None:
+        ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'catalogo.json')
+        _CAT = json.load(open(ruta, encoding='utf-8')) if os.path.exists(ruta) else {'roles': {}}
+        for rol, L in _CAT['roles'].items():
+            H = np.array([c['h'] for c in L], dtype=np.float32)
+            _CAT.setdefault('_H', {})[rol] = (H, H.mean(0), H.std(0) + 1e-3)
+    return _CAT
+
+
+def distancias(rol, h):
+    import timbre
+    H, mu, sd = catalogo()['_H'][rol]; w = timbre.pesos(rol)
+    return np.sqrt((((H - h) / sd) ** 2 * w).sum(1) / w.sum()), sd, w
+
+
+def elegir_sonido(rol, h):
+    """el sonido del Lienzo que más se parece. parecido: 100 = igual; 0 = tan lejos como uno cualquiera"""
+    c = catalogo()
+    if rol not in c['roles'] or h is None: return None, 0, None
+    d, _, _ = distancias(rol, h)
+    i = int(np.argmin(d)); par = float(np.clip(1 - d[i] / (np.median(d) + 1e-9), 0, 1))
+    return c['roles'][rol][i], round(par * 100), float(d[i])
+
+
+def huella_track(x, tiempos, rol, largo=.6, hasta=None):
+    """huella mediana de varios golpes; 'hasta' = cuándo entra el siguiente golpe (para no medir lo que viene después)"""
+    import timbre
+    hs = []
+    paso = max(1, len(tiempos) // 16)
+    for t in list(tiempos)[::paso][:16]:
+        L = largo
+        if hasta is not None:
+            sig = hasta[hasta > t + .03]
+            if len(sig): L = float(np.clip(sig[0] - t - .005, .06, largo))
+        a = int(max(0, t - .005) * SR); seg = x[a:a + int(L * SR)]
+        if len(seg) < 2048 or rms(seg) < 1e-4: continue
+        h = timbre.huella(seg, rol)
+        if h is not None and np.all(np.isfinite(h)): hs.append(h)
+    return np.median(np.array(hs), 0) if len(hs) >= 2 else None
+
+
+def ajustar_sinte(rol, h, f, semilla=7, pruebas=48):
+    """busca los parámetros del sinte nuevo que más se parecen al sonido del track"""
+    import timbre
+    _, sd, w = distancias(rol, h)
+    r = np.random.default_rng(semilla); mejor = (1e9, None)
+    for _ in range(pruebas):
+        if rol == 'bajo':
+            pr = dict(cola=r.uniform(.12, .9), brillo=r.uniform(0, 1), desliz=r.uniform(0, .8), drive=r.uniform(1, 3.5))
+            x = sinte_bajo(f, sr=SR, **pr)
+        else:
+            pr = dict(cola=r.uniform(.08, .8), brillo=r.uniform(0, 1), ataque=r.uniform(.002, .06), nasal=r.uniform(0, 1.5))
+            x = sinte_linea(f, sr=SR, **pr)
+        hs = timbre.huella(x, rol)
+        if hs is None: continue
+        d = float(np.sqrt((((hs - h) / sd) ** 2 * w).sum() / w.sum()))
+        if d < mejor[0]: mejor = (d, pr)
+    return mejor
 
 
 # ---------------- 6. armar el paquete ----------------
@@ -276,7 +382,7 @@ def traducir(ruta, nombre=None, aviso=nada):
 
     pistas, metodo = separar(y2, lambda m: aviso(m, 15))
     aviso('midiendo tempo y compases', 45)
-    tempo, bts = pulso(pistas['bateria'] if rms(pistas['bateria']) > .01 else y)
+    tempo, bts = pulso(pistas['bateria'] if rms(pistas['bateria']) > .01 else y, y)
     steps = grilla(bts)
 
     aviso('buscando el tono', 50)
@@ -287,6 +393,14 @@ def traducir(ruta, nombre=None, aviso=nada):
     B = pistas['bateria']
     G = {'kick': envolvente(B, hi=110), 'clap': envolvente(B, 1200, 5000), 'hats': envolvente(B, lo=7000),
          'perc': envolvente(B, 300, 1100)}
+    plant = catalogo().get('plantillas')
+    if plant:   # mejor: en cada paso de la grilla, qué papel acaba de entrar (plantillas de los sonidos del Lienzo)
+        import timbre
+        roles_b, fuerza = timbre.golpes_por_papel(B, steps, plant)
+        n = len(G['kick'])
+        for k, r in enumerate(roles_b):
+            e = np.zeros(n); ix = np.round(steps * SR / 256).astype(int); ok_ = ix < n
+            e[ix[ok_]] = fuerza[ok_, k]; G[r] = e
     hop_t = lambda e: np.arange(len(e)) * 256 / SR
     # fase del compás: el clap/caja en los tiempos 2 y 4
     def en(e, t):
@@ -321,8 +435,9 @@ def traducir(ruta, nombre=None, aviso=nada):
             if 0 <= i < n: e[i] += 1
         return np.convolve(e, np.ones(3), 'same')
     nE = len(G['kick'])
-    G['bajo'] = env_notas(notas['bajo'], nE) if notas['bajo'] else envolvente(pistas['bajo'])
-    G['linea'] = env_notas(notas['resto'], nE) if notas['resto'] else envolvente(pistas['resto'], 300, 3000)
+    # el ritmo sale de los ataques (más fiable en lo grave); las notas sirven para el tono y el timbre
+    G['bajo'] = envolvente(pistas['bajo'])
+    G['linea'] = envolvente(pistas['resto'], 300, 3000)
     G['voz'] = envolvente(pistas['voz'], 200, 4000) if rms(pistas['voz']) > .005 else np.zeros(nE)
 
     # energía por sección y por pista
@@ -343,7 +458,7 @@ def traducir(ruta, nombre=None, aviso=nada):
         ('ch', 'hats', 'tr909', 0, .6, .05, ''), ('pc', 'perc', 'rimshot', 9, -.62, -.08, ''),
         ('b', 'bajo', None, 0, -.3, .72, ''), ('ln', 'linea', None, 0, -.3, -.48, 'eco'),
         ('vz', 'voz', 'voz', 12, .5, -.68, 'eco')]
-    figs = {}; esc = [[] for _ in segs]; sw_tot = []
+    figs = {}; meta = {}; esc = [[] for _ in segs]; sw_tot = []
     ids_nuevos = []
     nuevos = []
     total_energia = {k: max(max(v), 1e-9) for k, v in E.items()}
@@ -377,27 +492,46 @@ def traducir(ruta, nombre=None, aviso=nada):
             vol = round(float(np.clip(.35 + .55 * np.mean([E[fam_pista[rol]][i] for i in secs]) / total_energia[fam_pista[rol]], .3, .9)), 2)
             dx = .12 * n
             filas = len(p.split('|')); fr = filas if filas in (1, 2, 4, 8) else 1
-            figs[kk] = [ty, v, 5, 0, vol, round(x + dx, 2), round(yy - dx, 2), p, fr, fx]
+            figs[kk] = [ty or 'pad', v, 5, 0, vol, round(x + dx, 2), round(yy - dx, 2), p, fr, fx]
+            meta[kk] = {'rol': rol, 'secs': secs, 'base': [int(q) for q in p.split('|')[0].split()]}
             for i in secs: esc[i].append(kk)
-    # bajo y línea: sonidos nuevos medidos del track
-    base = slug(nombre, 9)
-    if any(k.startswith('b') and k[1:] in ('', '2') for k in figs):
-        on = [n[0] for n in notas['bajo']] or list(librosa.onset.onset_detect(y=pistas['bajo'], sr=SR, units='time'))
-        cola, brillo = medir_cola(pistas['bajo'], on)
-        f = medir_tono(pistas['bajo'], notas['bajo'])
-        desliz = .5 if cola > .35 else .25
-        sid = 's' + base + 'b'
-        nuevos.append({'id': sid, 'n': ('BAJO ' + nombre.upper())[:20], 'b': enc(sinte_bajo(f, cola, brillo, desliz))})
-        for k in list(figs):
-            if k in ('b', 'b2'): figs[k][0] = 'tuvoz'; figs[k] += [sid]
-    if any(k in ('ln', 'ln2') for k in figs):
-        on = [n[0] for n in notas['resto']] or list(librosa.onset.onset_detect(y=pistas['resto'], sr=SR, units='time'))
-        cola, brillo = medir_cola(pistas['resto'], on)
-        f = medir_tono(pistas['resto'], notas['resto'])
-        sid = 's' + base + 'l'
-        nuevos.append({'id': sid, 'n': ('LÍNEA ' + nombre.upper())[:20], 'b': enc(sinte_linea(f, cola, brillo))})
-        for k in list(figs):
-            if k in ('ln', 'ln2'): figs[k][0] = 'tuvoz'; figs[k] += [sid]
+    # timbre: cada figura toma el sonido del Lienzo que más se parece a lo que suena en el track
+    aviso('comparando timbres con los sonidos del lienzo', 82)
+    base = slug(nombre, 9); elegidos = {}
+    pista_de = {'kick': 'bateria', 'clap': 'bateria', 'hats': 'bateria', 'perc': 'bateria', 'bajo': 'bajo', 'linea': 'resto', 'voz': 'voz'}
+    for kk, m in meta.items():
+        rol = m['rol']
+        if rol in ('kick', 'clap', 'hats', 'perc'):
+            otros = {q for k2, m2 in meta.items() if k2 != kk and m2['rol'] in ('kick', 'clap', 'hats', 'perc') and set(m2['secs']) & set(m['secs']) for q in m2['base']}
+            solos = [k for k in m['base'] if k not in otros] or m['base']   # golpes donde suena solo, si hay
+            tiempos = [steps[fase * 4 + bar * 16 + k] for i in m['secs'] for bar in range(segs[i][0], segs[i][1]) for k in solos if fase * 4 + bar * 16 + k < len(steps)]
+            todos = sorted({q for k2, m2 in meta.items() if m2['rol'] in ('kick', 'clap', 'hats', 'perc') and set(m2['secs']) & set(m['secs']) for q in m2['base']})
+            hasta = np.array(sorted(steps[fase * 4 + bar * 16 + k] for i in m['secs'] for bar in range(segs[i][0], segs[i][1]) for k in todos if fase * 4 + bar * 16 + k < len(steps)))
+            largo_h = .45
+        else:
+            ns = notas['bajo' if rol == 'bajo' else 'resto'] if rol in ('bajo', 'linea') else []
+            def dentro(t): return any(barras[segs[i][0]] <= t < (barras[segs[i][1]] if segs[i][1] < len(barras) else dur) for i in m['secs'])
+            tiempos = [n[0] for n in ns if dentro(n[0])] or [t for t in librosa.onset.onset_detect(y=pistas[pista_de[rol]], sr=SR, units='time') if dentro(t)]
+            largo_h = .8; hasta = None
+        # con filtros, la batería separada pierde el cuerpo del kick: se escucha en la mezcla (cada papel en su zona)
+        fuente = y if (metodo == 'filtros' and rol in ('kick', 'clap', 'hats', 'perc')) else pistas[pista_de[rol]]
+        h = huella_track(fuente, tiempos, rol, largo_h, None if rol == 'kick' else hasta)   # el kick se escucha entero: debajo de 110 Hz no lo pisa nadie
+        son, par, dist = elegir_sonido(rol, h)
+        if son: figs[kk][0], figs[kk][1] = son['ty'], son['v']
+        elegidos[kk] = {'sonido': (son['ty'] + ' · ' + son['n']) if son else figs[kk][0], 'parecido': par}
+        # bajo y línea: si nada del Lienzo se parece, se crea un sonido nuevo a la medida
+        if rol in ('bajo', 'linea') and h is not None and par < 55:
+            f = medir_tono(pistas[pista_de[rol]], [n for n in notas['bajo' if rol == 'bajo' else 'resto']])
+            d_nuevo, pr = ajustar_sinte(rol, h, f)
+            if pr and (dist is None or d_nuevo < dist):
+                sid = 's' + base + ('b' if rol == 'bajo' else 'l') + (kk[-1] if kk.endswith('2') else '')
+                x = sinte_bajo(f, **pr) if rol == 'bajo' else sinte_linea(f, **pr)
+                if not any(n['id'] == sid for n in nuevos):
+                    nuevos.append({'id': sid, 'n': (('BAJO ' if rol == 'bajo' else 'LÍNEA ') + nombre.upper())[:20], 'b': enc(x)})
+                figs[kk] = figs[kk][:10] + [''] * (10 - len(figs[kk][:10])) + [sid]
+                figs[kk][0], figs[kk][1] = 'tuvoz', 0
+                _, sdv, wv = distancias(rol, h)
+                elegidos[kk] = {'sonido': 'nuevo · ' + nuevos[-1]['n'], 'parecido': round(float(np.clip(1 - d_nuevo / (np.median(distancias(rol, h)[0]) + 1e-9), 0, 1)) * 100)}
 
     # colchón armónico y efectos de arreglo
     for i, s in enumerate(segs):
@@ -438,6 +572,7 @@ def traducir(ruta, nombre=None, aviso=nada):
                             'desde': round(float(barras[segs[i][0]]), 1), 'energia': round(E['total'][i] / total_energia['total'], 2),
                             'figuras': len(set(esc[i]))} for i in range(len(segs))],
                'instrumentos': [{'k': k, 'tipo': f[0], 'nuevo': f[0] == 'tuvoz', 'pasos': f[7] if len(f) > 7 else '',
+                                 'sonido': elegidos.get(k, {}).get('sonido', f[0]), 'parecido': elegidos.get(k, {}).get('parecido'),
                                  'escenas': sum(1 for e in esc if k in e)} for k, f in figs.items()],
                'sonidos_nuevos': [n['n'] for n in nuevos]}
     return pq, resumen

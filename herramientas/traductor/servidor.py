@@ -7,7 +7,7 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 PUERTO = int(os.environ.get('TRADUCTOR_PUERTO', '8797'))
 TRABAJOS = {}   # id → {estado, avance, mensaje, resumen, paquete, error}
 LOCK = threading.Lock()
-VERSION = '1.0'
+VERSION = '1.1'
 
 
 def trabajar(tid, ruta, nombre):

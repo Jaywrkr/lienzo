@@ -1,5 +1,6 @@
 # Cambios
 
+- **Traductor 1.1** · Elige cada sonido por cómo suena, no solo por su papel: compara el timbre de cada instrumento del track con las ~2900 variantes del Lienzo (catálogo medido con su propio motor) y muestra el % de parecido; batería separada por papel con plantillas; tempo y pulso fijos y exactos; bajo/línea nuevos solo si nada se parece.
 - **Traductor 1.0** · App local (herramientas/traductor) que convierte un track en paquete de canción: Demucs + Librosa + Basic Pitch, 8 escenas desde las partes del track, ritmo por instrumento y sonidos nuevos para bajo y línea. Sin IA de pago ni tokens.
 - **v119** · Importar canción: un paquete (.json) agrega una canción al set con sus 8 escenas sin borrar nada, e instala sus sonidos nuevos en MIS SONIDOS sin duplicarlos. Botón ↓ IMPORTAR CANCIÓN en NUEVA CANCIÓN, arrastrar el archivo al lienzo, y SUBIR ARCHIVO ya no reemplaza si es un paquete. Formato en PAQUETE.md.
 - **v118** · Estabilidad: deshacer/rehacer de todo el estudio (figuras, canciones, escenas) paso a paso, ↷ rehacer, borrar figura la quita de todas sus escenas, BORRAR CANCIÓN se lleva sus figuras y escenas, semilla de sonido fija entre escenas; canciones mucho más grandes con el deslizador TAMAÑO.
