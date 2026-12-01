@@ -1,5 +1,6 @@
 # Cambios
 
+- **Traductor 1.0** · App local (herramientas/traductor) que convierte un track en paquete de canción: Demucs + Librosa + Basic Pitch, 8 escenas desde las partes del track, ritmo por instrumento y sonidos nuevos para bajo y línea. Sin IA de pago ni tokens.
 - **v119** · Importar canción: un paquete (.json) agrega una canción al set con sus 8 escenas sin borrar nada, e instala sus sonidos nuevos en MIS SONIDOS sin duplicarlos. Botón ↓ IMPORTAR CANCIÓN en NUEVA CANCIÓN, arrastrar el archivo al lienzo, y SUBIR ARCHIVO ya no reemplaza si es un paquete. Formato en PAQUETE.md.
 - **v118** · Estabilidad: deshacer/rehacer de todo el estudio (figuras, canciones, escenas) paso a paso, ↷ rehacer, borrar figura la quita de todas sus escenas, BORRAR CANCIÓN se lleva sus figuras y escenas, semilla de sonido fija entre escenas; canciones mucho más grandes con el deslizador TAMAÑO.
 - **v117** · Guardado: los cambios de una figura quedan en todas las escenas de la canción (identidad estable por figura + autosincronía), la escena activa se guarda sola, indicador ✓ GUARDADO; selector de 20 sonidos marca el que tocas; sin ecos en los bordes; seleccionar todo + borrar vacía figuras y canciones (con ↶ y respaldo).
