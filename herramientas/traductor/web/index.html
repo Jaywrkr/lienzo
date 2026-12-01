@@ -95,7 +95,9 @@ const ROL = { k: 'KICK', cl: 'CLAP', ch: 'HATS', pc: 'PERC', b: 'BAJO', ln: 'LÍ
 
 fetch('/salud').then((r) => r.json()).then((s) => {
   $('estado').innerHTML = 'SEPARAR INSTRUMENTOS: ' + (s.demucs ? '<b>DEMUCS</b>' : '<b class="no">FILTROS (instala Demucs para más precisión)</b>') +
-    ' · NOTAS: ' + (s.basic_pitch ? '<b>BASIC PITCH</b>' : '<b class="no">SIN NOTAS</b>') + ' · v' + s.version;
+    ' · NOTAS: ' + (s.basic_pitch ? '<b>BASIC PITCH</b>' : '<b class="no">SIN NOTAS</b>') +
+    ' · COMPÁS: ' + (s.compas ? '<b>BEAT THIS</b>' : '<b class="no">CÁLCULO PROPIO</b>') +
+    ' · BATERÍA: ' + (s.bateria ? '<b>ADTOF</b>' : '<b class="no">PLANTILLAS</b>') + ' · v' + s.version;
 }).catch(() => { $('estado').textContent = 'el traductor no responde: vuelve a abrirlo'; });
 
 function elegir(f) {

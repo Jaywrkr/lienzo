@@ -59,8 +59,16 @@ def separar(y2, aviso):
         import torch
         from demucs.pretrained import get_model
         from demucs.apply import apply_model
-        aviso('separando instrumentos con Demucs (puede tardar unos minutos)')
-        m = get_model('htdemucs'); m.eval()
+        try:   # Demucs fino: 4 modelos juntos, separa mejor (tarda ~4 veces más)
+            m = get_model('htdemucs_ft'); nombre_m = 'Demucs fino'
+        except Exception:
+            m = get_model('htdemucs'); nombre_m = 'Demucs'
+        aviso(f'separando instrumentos con {nombre_m} (puede tardar varios minutos)')
+        m.eval()
+        try:
+            import huggingface_hub; huggingface_hub.utils.logging.set_verbosity_error()
+        except Exception:
+            pass
         wav = torch.tensor(y2, dtype=torch.float32)
         if wav.shape[0] == 1: wav = wav.repeat(2, 1)
         ref = wav.mean(0)
@@ -69,7 +77,7 @@ def separar(y2, aviso):
             out = apply_model(m, wav[None], device='cuda' if torch.cuda.is_available() else 'cpu', split=True, overlap=.25, progress=False)[0]
         out = out * (ref.std() + 1e-8) + ref.mean()
         pistas = {n: out[i].mean(0).numpy() for i, n in enumerate(m.sources)}
-        return {'bateria': pistas['drums'], 'bajo': pistas['bass'], 'resto': pistas['other'], 'voz': pistas['vocals']}, 'demucs'
+        return {'bateria': pistas['drums'], 'bajo': pistas['bass'], 'resto': pistas['other'], 'voz': pistas['vocals']}, ('demucs fino' if nombre_m == 'Demucs fino' else 'demucs')
     except Exception as e:
         aviso('Demucs no se pudo usar (' + type(e).__name__ + '): separo con filtros, menos preciso')
         y = y2.mean(0)
@@ -147,6 +155,59 @@ def pulso(y, mezcla=None):
     despues = np.arange(bts[-1] + ibi, len(y) / SR, ibi)
     bts = np.concatenate([antes, bts, despues])
     return round(tempo * 2) / 2, bts
+
+
+def pulso_modelo(mezcla, dur):
+    """beat_this (modelo entrenado): pulsos y tiempo 1 del compás. Devuelve (tempo, pulsos, fase) o None si no está."""
+    try:
+        from beat_this.inference import Audio2Beats
+    except Exception:
+        return None
+    try:
+        a2b = Audio2Beats(checkpoint_path='final0', device='cpu', dbn=False)
+        beats, downs = a2b(np.asarray(mezcla, dtype=np.float32), SR)
+        beats = np.asarray(beats, dtype=float); downs = np.asarray(downs, dtype=float)
+        if len(beats) < 16: return None
+        # tempo fijo: recta por todos los pulsos (el modelo da pulsos, la música electrónica no cambia de tempo)
+        ibi = float(np.median(np.diff(beats))); b0 = beats[0]
+        for _ in range(6):
+            n = np.round((beats - b0) / ibi); ibi, b0 = np.polyfit(n, beats, 1); ibi = float(ibi)
+        b0 = b0 % ibi
+        bts = np.arange(b0, dur, ibi)
+        # fase del compás: en qué pulso (de cada 4) caen los tiempo 1 que encontró el modelo
+        votos = np.zeros(4)
+        for d in downs:
+            i = int(round((d - b0) / ibi))
+            if abs(d - (b0 + i * ibi)) < ibi * .25: votos[i % 4] += 1
+        fase = int(np.argmax(votos)) if votos.sum() >= 4 else None
+        return round(60 / ibi * 2) / 2, bts, fase
+    except Exception:
+        return None
+
+
+def bateria_modelo(mezcla, n_frames):
+    """ADTOF (transcriptor de batería entrenado): probabilidad de kick, caja, tom, hat y plato en el tiempo.
+    Devuelve dict papel → curva (al ritmo de 256 muestras) o None si no está."""
+    try:
+        from adtof_pytorch import transcribe_to_midi
+        from adtof_pytorch.post_processing import FRAME_RNN_THRESHOLDS
+    except Exception:
+        return None
+    try:
+        import soundfile as sf, tempfile
+        tmp = tempfile.NamedTemporaryFile(suffix='.wav', delete=False); tmp.close()
+        sf.write(tmp.name, np.asarray(mezcla, dtype=np.float32), SR)
+        pred = transcribe_to_midi(tmp.name, tmp.name + '.mid', return_activations=True, device='cpu')
+        os.unlink(tmp.name)
+        act = np.asarray(pred)[0]                       # [tiempo a 100 por segundo, 5 clases]
+        t100 = np.arange(len(act)) / 100.0; t256 = np.arange(n_frames) * 256 / SR
+        # kick, caja→clap, tom→perc, hat→hats (el plato no tiene papel propio)
+        orden = {'kick': 0, 'clap': 1, 'perc': 2, 'hats': 3}
+        out = {r: np.interp(t256, t100, act[:, c], right=0) for r, c in orden.items()}
+        umbral = {r: float(FRAME_RNN_THRESHOLDS[c]) for r, c in orden.items()}
+        return out, umbral
+    except Exception:
+        return None
 
 
 def tonalidad(y_arm):
@@ -250,10 +311,21 @@ def matriz(env, steps, fase, a_bar, b_bar):
     return M, D
 
 
-def pasos_seccion(env, steps, fase, a_bar, b_bar, corte=.5):
+def pasos_seccion(env, steps, fase, a_bar, b_bar, corte=.5, umbral=None):
     """devuelve (pasos con vueltas, contraste, swing) — el patrón que se repite en la sección"""
     if b_bar - a_bar <= 0: return None, 0, 0
     M, D = matriz(env, steps, fase, a_bar, b_bar)
+    if umbral is not None:   # el modelo de batería da probabilidades: un paso suena si pasa el umbral en la mitad de los compases o más
+        on = (M >= umbral)
+        frac = on.mean(0); base = [k for k in range(16) if frac[k] >= .5]
+        if not base: return None, 0, 0
+        filas = [base]
+        if len(M) >= 4:
+            rem = [k for k in range(16) if on[3::4, k].mean() >= .5]
+            if rem and rem != base and len(set(rem) ^ set(base)) >= 2: filas = [base, base, base, rem]
+        odd = D[:, 1::2][on[:, 1::2]]; ev = D[:, 0::2][on[:, 0::2]]
+        sw = float(odd.mean() - ev.mean()) if len(odd) and len(ev) else 0
+        return '|'.join(' '.join(map(str, f)) for f in filas), float(frac.max()), sw
     v = M.mean(0)
     if v.max() <= 0: return None, 0, 0
     contraste = v.max() / (np.median(v) + 1e-9)
@@ -402,7 +474,12 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
 
     pistas, metodo = separar(y2, lambda m: aviso(m, 15))
     aviso('midiendo tempo y compases', 45)
-    tempo, bts = pulso(pistas['bateria'] if rms(pistas['bateria']) > .01 else y, y)
+    fase_modelo = None; pulso_de = 'cálculo propio'
+    pm = pulso_modelo(y, len(y) / SR)
+    if pm:
+        tempo, bts, fase_modelo = pm; pulso_de = 'beat_this'
+    else:
+        tempo, bts = pulso(pistas['bateria'] if rms(pistas['bateria']) > .01 else y, y)
     steps = grilla(bts)
 
     aviso('buscando el tono', 50)
@@ -413,7 +490,7 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
     B = pistas['bateria']
     G = {'kick': envolvente(B, hi=110), 'clap': envolvente(B, 1200, 5000), 'hats': envolvente(B, lo=7000),
          'perc': envolvente(B, 300, 1100)}
-    plant = catalogo().get('plantillas')
+    plant = catalogo().get('plantillas'); kick_fuerte = None
     if plant:   # mejor: en cada paso de la grilla, qué papel acaba de entrar (plantillas de los sonidos del Lienzo)
         import timbre
         roles_b, fuerza = timbre.golpes_por_papel(B, steps, plant)
@@ -425,11 +502,16 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
             e[ix[ok_]] = v[ok_]; G[r] = e
         kfz = fuerza[:, roles_b.index('kick')]
         kick_fuerte = (parte[:, roles_b.index('kick')] > .5) & (kfz > np.percentile(kfz, 70))
+    umbrales = None; bateria_de = 'plantillas'
+    bm = bateria_modelo(y, len(G['kick']))   # ADTOF se entrenó con canciones completas: escucha la mezcla
+    if bm:
+        G.update(bm[0]); umbrales = bm[1]; bateria_de = 'ADTOF'
     hop_t = lambda e: np.arange(len(e)) * 256 / SR
     # fase del compás: el clap/caja en los tiempos 2 y 4
     def en(e, t):
         i = int(round(t * SR / 256)); return e[i] if 0 <= i < len(e) else 0
     fase = max(range(4), key=lambda o: sum(en(G['clap'], bts[i]) for i in range(len(bts)) if (i - o) % 4 in (1, 3)) - sum(en(G['clap'], bts[i]) for i in range(len(bts)) if (i - o) % 4 in (0, 2)))
+    if fase_modelo is not None: fase = fase_modelo   # el tiempo 1 que encontró beat_this manda
 
     aviso('dividiendo en partes', 60)
     segs, barras = secciones(pistas, bts, fase)
@@ -473,7 +555,7 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
     # el ritmo sale de los ataques (más fiable en lo grave); las notas sirven para el tono y el timbre
     G['bajo'] = envolvente(pistas['bajo'])
     G['linea'] = envolvente(pistas['resto'], 300, 3000)
-    if metodo == 'filtros' and plant:
+    if metodo == 'filtros' and kick_fuerte is not None:
         # sin Demucs, la cola del kick se cuela en el bajo y en la línea: se apaga ahí donde pega el kick
         ixs = np.round(steps * SR / 256).astype(int)
         for j in np.where(kick_fuerte)[0]:
@@ -512,7 +594,8 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
         patrones = {}
         for i, s in enumerate(segs):
             if E[fam_pista[rol]][i] < .2 * total_energia[fam_pista[rol]]: continue
-            p, pres, sw = pasos_seccion(env, steps, fase, s[0], s[1], .3 if (rol in ('kick', 'clap', 'hats', 'perc') and plant) else .5)   # con la batería separada por papel, los golpes suaves también cuentan
+            p, pres, sw = pasos_seccion(env, steps, fase, s[0], s[1], .3 if (rol in ('kick', 'clap', 'hats', 'perc') and plant) else .5,
+                                       umbrales.get(rol) if umbrales else None)   # con la batería separada por papel, los golpes suaves también cuentan
             if os.environ.get('TRADUCTOR_DEBUG'): print('[debug]', rol, 'sección', i, 'compases', s, '→', p, 'contraste', round(float(pres), 2), flush=True)
             if not p: continue
             if rol == 'hats': sw_tot.append(sw)
@@ -619,7 +702,7 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
                       'f': figs, 'esc': [' '.join(dict.fromkeys(e)) for e in esc], 'nom': nom, 'len': lens},
           'instrumentos': nuevos}
     resumen = {'nombre': nombre, 'duracion': round(dur, 1), 'tempo': tempo, 'suelo': SUELO_NOM[su], 'tempo_suelo': SUELOS[su][0],
-               'swing': round(sw, 2), 'tono': NOMBRES_ES[pc] + (' mayor' if mayor else ' menor'), 'metodo': metodo,
+               'swing': round(sw, 2), 'pulso': pulso_de, 'bateria': bateria_de, 'tono': NOMBRES_ES[pc] + (' mayor' if mayor else ' menor'), 'metodo': metodo,
                'escenas': [{'n': nom[i], 'compases': segs[i][1] - segs[i][0], 'largo': lens[i],
                             'desde': round(float(barras[segs[i][0]]), 1), 'energia': round(E['total'][i] / total_energia['total'], 2),
                             'figuras': len(set(esc[i]))} for i in range(len(segs))],

@@ -42,10 +42,14 @@ echo Instalando herramientas, baja cerca de 1 GB...
 "%VP%" -m pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
 "%VP%" -m pip install -r requirements.txt
 "%VP%" -m pip install --no-deps basic-pitch
+echo Instalando el detector de compas y el transcriptor de bateria...
+"%VP%" -m pip install beat-this
+"%VP%" -m pip install https://github.com/xavriley/ADTOF-pytorch/archive/refs/heads/main.zip
 
 rem ---- 4. modelo de Demucs: se baja ahora para que la primera cancion no espere ----
-echo Bajando el modelo de Demucs...
-"%VP%" -c "from demucs.pretrained import get_model; get_model('htdemucs'); print('Demucs listo')"
+echo Bajando los modelos: Demucs fino, Demucs y detector de compas...
+"%VP%" -c "from demucs.pretrained import get_model; get_model('htdemucs_ft'); get_model('htdemucs'); print('Demucs listo')"
+"%VP%" -c "from beat_this.inference import Audio2Beats; Audio2Beats('final0','cpu'); print('Compas listo')"
 
 rem ---- 5. icono en el escritorio ----
 powershell -NoProfile -ExecutionPolicy Bypass -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop')+'\Traductor.lnk'); $s.TargetPath='%~dp0abrir.bat'; $s.WorkingDirectory='%~dp0'; $s.Save()"

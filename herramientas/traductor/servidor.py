@@ -5,7 +5,7 @@ import json, os, sys, threading, tempfile, webbrowser, uuid, traceback, re, warn
 warnings.filterwarnings('ignore')
 logging.basicConfig(level=logging.ERROR)
 for _n in ('', 'root', 'huggingface_hub', 'numba', 'basic_pitch', 'librosa'): logging.getLogger(_n).setLevel(logging.ERROR)
-os.environ.setdefault('HF_HUB_DISABLE_PROGRESS_BARS', '1'); os.environ.setdefault('TF_CPP_MIN_LOG_LEVEL', '3')
+os.environ.setdefault('HF_HUB_DISABLE_PROGRESS_BARS', '1'); os.environ.setdefault('HF_HUB_VERBOSITY', 'error'); os.environ.setdefault('TF_CPP_MIN_LOG_LEVEL', '3')
 os.environ.setdefault('PYTHONWARNINGS', 'ignore')
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
@@ -13,7 +13,7 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 PUERTO = int(os.environ.get('TRADUCTOR_PUERTO', '8797'))
 TRABAJOS = {}   # id → {estado, avance, mensaje, resumen, paquete, error}
 LOCK = threading.Lock()
-VERSION = '1.3'
+VERSION = '1.4'
 
 
 def trabajar(tid, ruta, nombre, archivo=None):
@@ -26,7 +26,7 @@ def trabajar(tid, ruta, nombre, archivo=None):
         import traductor
         print(f'\nTraduciendo: {archivo or nombre}', flush=True)
         pq, res = traductor.traducir(ruta, nombre, aviso, archivo)
-        print(f'  listo: {res["nombre"]} · {res["tempo"]} BPM · {res["tono"]}', flush=True)
+        print(f'  listo: {res["nombre"]} · {res["tempo"]} BPM · {res["tono"]} · compás: {res.get("pulso")} · batería: {res.get("bateria")}', flush=True)
         with LOCK: TRABAJOS[tid].update(estado='listo', avance=100, resumen=res, paquete=pq, mensaje='listo')
     except Exception as e:
         traceback.print_exc()
@@ -52,7 +52,7 @@ class H(BaseHTTPRequestHandler):
         if p in ('/', '/index.html'):
             return self.enviar(200, open(os.path.join(AQUI, 'web', 'index.html'), 'rb').read(), 'text/html; charset=utf-8')
         if p == '/salud':
-            return self.enviar(200, {'ok': True, 'version': VERSION, 'demucs': hay('demucs'), 'basic_pitch': hay('basic_pitch')})
+            return self.enviar(200, {'ok': True, 'version': VERSION, 'demucs': hay('demucs'), 'basic_pitch': hay('basic_pitch'), 'compas': hay('beat_this'), 'bateria': hay('adtof_pytorch')})
         m = re.match(r'^/estado/([a-f0-9]{32})$', p)
         if m:
             with LOCK: t = dict(TRABAJOS.get(m.group(1)) or {})

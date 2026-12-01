@@ -24,7 +24,9 @@ Corre en tu compu: sin IA de pago, sin tokens, y la canción no sale de tu compu
 ## Qué hace por dentro
 | Paso | Herramienta (gratis, código abierto) |
 |---|---|
-| Separar batería, bajo, resto y voz | Demucs (si falla: filtros) |
+| Separar batería, bajo, resto y voz | Demucs fino `htdemucs_ft` (si no: Demucs, si no: filtros) |
+| Pulso y tiempo 1 del compás | beat_this (si no está: cálculo propio) |
+| Golpes de batería (kick, caja, hats, toms) | ADTOF, transcriptor entrenado (si no está: plantillas) · licencia no comercial: uso personal |
 | Tempo, compases, partes, tono | Librosa |
 | Notas del bajo y de la línea | Basic Pitch |
 | Qué papel suena en cada golpe | plantillas de los sonidos del Lienzo (NNLS) |
