@@ -6,23 +6,20 @@ Corre en tu compu: sin IA de pago, sin tokens, y la canción no sale de tu compu
 ## Instalar (una sola vez)
 
 ### Windows
-1. Instala Python desde https://www.python.org/downloads/ y marca **"Add python.exe to PATH"**.
-2. Abre esta carpeta (`herramientas/traductor`).
-3. Doble clic en **instalar.bat** (baja ~1 GB, tarda unos minutos).
+1. Doble clic en **instalar.bat** (si Windows avisa "protegió su PC": Más información → Ejecutar de todas formas).
+2. Espera 10–20 min: instala Python si falta (winget), las herramientas y el modelo de Demucs, y deja el ícono **Traductor** en el escritorio.
 
 ### Mac
 1. Instala Python desde https://www.python.org/downloads/
-2. Abre esta carpeta (`herramientas/traductor`).
-3. Doble clic en **instalar.command** (si el Mac lo bloquea: clic derecho → Abrir).
+2. Doble clic en **instalar.command** (si el Mac lo bloquea: clic derecho → Abrir).
 
 ## Usar
-1. Doble clic en **abrir.bat** (Windows) o **abrir.command** (Mac). Se abre el navegador en http://localhost:8797
+1. Doble clic en el ícono **Traductor** del escritorio (o abrir.bat / abrir.command). Se abre el navegador en http://localhost:8797
 2. Suelta una canción (mp3, wav, flac).
 3. Toca **TRADUCIR** y espera (con Demucs, unos minutos por canción sin tarjeta gráfica).
 4. Toca **↓ GUARDAR PAQUETE**.
 5. En el Lienzo: **NUEVA CANCIÓN → ↓ IMPORTAR CANCIÓN** y elige el paquete. Se agrega al set sin borrar nada.
 
-La primera vez que separa instrumentos, Demucs baja su modelo (~80 MB): necesita internet solo esa vez.
 
 ## Qué hace por dentro
 | Paso | Herramienta (gratis, código abierto) |

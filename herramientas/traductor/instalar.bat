@@ -1,19 +1,56 @@
 @echo off
-chcp 65001 >nul
+setlocal
 cd /d "%~dp0"
-echo TRADUCTOR - instalando (una sola vez, tarda unos minutos y baja ~1 GB)
-where py >nul 2>nul
-if errorlevel 1 (
-  echo Falta Python. Instalalo desde https://www.python.org/downloads/ marcando "Add python.exe to PATH" y vuelve a abrir este archivo.
+title Traductor - instalando
+echo.
+echo ==== TRADUCTOR: instalacion - una sola vez, tarda 10 a 20 minutos ====
+echo.
+
+rem ---- 1. Python: si no esta, se instala solo ----
+set "PY="
+where py >nul 2>nul && set "PY=py"
+if not defined PY (
+  python -c "import sys" >nul 2>nul && set "PY=python"
+)
+if not defined PY (
+  echo Instalando Python...
+  winget install -e --id Python.Python.3.12 --scope user --accept-package-agreements --accept-source-agreements
+  if exist "%LocalAppData%\Programs\Python\Python312\python.exe" set "PY=%LocalAppData%\Programs\Python\Python312\python.exe"
+)
+if not defined PY (
+  echo.
+  echo No se pudo instalar Python automaticamente.
+  echo Se abre la pagina de Python: instalalo marcando "Add python.exe to PATH" y vuelve a abrir este archivo.
+  start https://www.python.org/downloads/
   pause
   exit /b 1
 )
-py -3 -m venv .venv
-call .venv\Scripts\activate.bat
-python -m pip install --upgrade pip
-pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
-pip install -r requirements.txt
-pip install --no-deps basic-pitch
+
+rem ---- 2. entorno propio del traductor ----
+echo Preparando el entorno...
+if "%PY%"=="py" (py -3 -m venv .venv) else ("%PY%" -m venv .venv)
+if not exist ".venv\Scripts\python.exe" (
+  echo No se pudo crear el entorno. Escribele a Claude con una foto de esta ventana.
+  pause
+  exit /b 1
+)
+set "VP=%~dp0.venv\Scripts\python.exe"
+
+rem ---- 3. herramientas: Demucs, Librosa, Basic Pitch ----
+echo Instalando herramientas, baja cerca de 1 GB...
+"%VP%" -m pip install --upgrade pip
+"%VP%" -m pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+"%VP%" -m pip install -r requirements.txt
+"%VP%" -m pip install --no-deps basic-pitch
+
+rem ---- 4. modelo de Demucs: se baja ahora para que la primera cancion no espere ----
+echo Bajando el modelo de Demucs...
+"%VP%" -c "from demucs.pretrained import get_model; get_model('htdemucs'); print('Demucs listo')"
+
+rem ---- 5. icono en el escritorio ----
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop')+'\Traductor.lnk'); $s.TargetPath='%~dp0abrir.bat'; $s.WorkingDirectory='%~dp0'; $s.Save()"
+
 echo.
-echo LISTO. Ahora abre abrir.bat
-pause
+echo ==== LISTO. En tu escritorio quedo el icono "Traductor". Se abre ahora. ====
+start "" "%~dp0abrir.bat"
+timeout /t 5 >nul

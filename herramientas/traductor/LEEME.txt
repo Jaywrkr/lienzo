@@ -1,0 +1,14 @@
+TRADUCTOR - convierte una cancion en una cancion del Lienzo
+
+INSTALAR (una sola vez)
+1. Doble clic en instalar.bat
+   (si Windows avisa "protegio su PC": Mas informacion -> Ejecutar de todas formas)
+2. Espera 10 a 20 minutos. Al final queda el icono "Traductor" en el escritorio.
+
+USAR
+1. Doble clic en el icono "Traductor" (se abre en el navegador).
+2. Suelta una cancion y toca TRADUCIR.
+3. Toca GUARDAR PAQUETE.
+4. En el Lienzo: NUEVA CANCION -> IMPORTAR CANCION.
+
+No cierres la ventana negra mientras lo usas: es el traductor trabajando.
