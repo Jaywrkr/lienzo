@@ -40,6 +40,7 @@ Formas de importarlo:
 - `tipo`: uno de `TY` (main.js). Para un sonido propio: `tuvoz` + `sonido` = id del instrumento.
 - `x, y`: posición dentro del barrio, fracción del radio (−1..1).
 - `pasos`: pasos 0–15 separados por espacio; `|` separa vueltas (1, 2, 4 u 8).
+  Desde v120 cada paso puede llevar detalle: `paso/fuerza/nota/corrimiento` (campos vacíos = normal). Ej. `0 4/0.45 8/0.8` (acentos), `3//0 7//7 11//3` (notas en semitonos desde la tónica de la canción), `6///0.25` (suena ¼ de paso tarde). Fuerza 0.1–1, nota −36…36, corrimiento −0.45…0.45 de paso. La nota exacta solo aplica a sonidos que siguen el tono.
 - `frase`: 1, 2, 4 u 8. `efecto`: '', 'eco', 'pasaaltos', 'sala'…
 
 ### Instrumento (sonido)

@@ -343,6 +343,82 @@ def pasos_seccion(env, steps, fase, a_bar, b_bar, corte=.5, umbral=None):
     return '|'.join(' '.join(map(str, f)) for f in filas), contraste, sw
 
 
+# ---------------- 4b. detalle de cada paso: fuerza, corrimiento y nota ----------------
+def detalle_pasos(env, steps, fase, segs, secs, base, umbral=None):
+    """para cada paso del patrón: fuerza media (0..1 relativa) y corrimiento medio (fracción de paso)"""
+    Ms, Ds = [], []
+    for i in secs:
+        M, D = matriz(env, steps, fase, segs[i][0], segs[i][1]); Ms.append(M); Ds.append(D)
+    if not Ms: return {}, {}
+    M = np.concatenate(Ms); D = np.concatenate(Ds)
+    ref = M[:, base].max() if len(base) else 0
+    if ref <= 0: return {}, {}
+    hit = M >= (umbral if umbral else .35 * ref)
+    fu, co = {}, {}
+    for k in base:
+        h = hit[:, k]
+        if h.sum() < max(1, .25 * len(M)): continue
+        fu[k] = float(M[h, k].mean()); co[k] = float(np.median(D[h, k]))
+    if fu:
+        mx = max(fu.values()); fu = {k: max(.15, v / mx) for k, v in fu.items()}
+    return fu, co
+
+
+def altura_bajo(x):
+    """f0 del bajo en el tiempo: torchcrepe si está (más preciso en graves), si no pyin. Devuelve (tiempos, midi o nan)"""
+    y = librosa.resample(np.asarray(x, dtype=np.float32), orig_sr=SR, target_sr=16000)
+    try:
+        import torch, torchcrepe
+        f0, per = torchcrepe.predict(torch.tensor(y)[None], 16000, 160, 30., 400., 'tiny', batch_size=1024, device='cpu', return_periodicity=True)
+        f0 = f0[0].numpy(); per = per[0].numpy(); f0[per < .5] = np.nan
+        t = np.arange(len(f0)) * 160 / 16000
+    except Exception:
+        f0, vo, _ = librosa.pyin(y, fmin=30, fmax=400, sr=16000, frame_length=2048, hop_length=256)
+        f0 = np.where(vo, f0, np.nan); t = np.arange(len(f0)) * 256 / 16000
+    with np.errstate(invalid='ignore', divide='ignore'):
+        return t, 69 + 12 * np.log2(f0 / 440.)
+
+
+def notas_pasos(steps, fase, segs, secs, base, notas=None, curva=None):
+    """nota (midi) de cada paso: la que más se repite en ese paso a lo largo de los compases"""
+    st_ = np.median(np.diff(steps)); por = {k: [] for k in base}
+    bs = sorted(base); hueco = {k: ((bs[(i + 1) % len(bs)] - k) % 16 or 16) for i, k in enumerate(bs)}
+    for i in secs:
+        for bar in range(segs[i][0], segs[i][1]):
+            for k in base:
+                j = fase * 4 + bar * 16 + k
+                if j >= len(steps): continue
+                t = steps[j]
+                if curva is not None:
+                    # la altura estable llega después del ataque (los bajos con golpe empiezan más agudos): mitad final de la nota
+                    ct, cm = curva; sel = (ct >= t + .02) & (ct <= t + min(.25, .9 * hueco[k] * st_))
+                    v = cm[sel]; v = v[np.isfinite(v)]
+                    if len(v) >= 2: por[k].append(int(round(np.median(v[len(v) // 2:]))))
+                elif notas:
+                    cand = [n for n in notas if abs(n[0] - t) < .5 * st_]
+                    if cand: por[k].append(max(cand, key=lambda n: n[3])[2])
+    out = {}
+    for k, v in por.items():
+        if len(v) >= 2:
+            m, c = collections.Counter(v).most_common(1)[0]
+            if c >= .4 * len(v): out[k] = m
+    return out
+
+
+def pasos_con_detalle(p, fu, co, nt, ref):
+    """reescribe '0 4 8|…' como '0/v/n/t …' (campos vacíos si no hay dato)"""
+    filas = []
+    for fila in p.split('|'):
+        toks = []
+        for q in fila.split():
+            k = int(q); v = (('1' if fu[k] >= .95 else f'{fu[k]:.2f}') if k in fu else '')   # siempre explícita: si no, el Lienzo pone sus propios acentos
+            n = str(int(nt[k] - ref)) if (k in nt and ref is not None) else ''
+            t = f'{co[k]:.2f}' if k in co and abs(co[k]) >= .06 else ''
+            toks.append(q if not (v or n or t) else f'{k}/{v}/{n}/{t}'.rstrip('/'))
+        filas.append(' '.join(toks))
+    return '|'.join(filas)
+
+
 # ---------------- 5. sonidos nuevos (sintetizados desde cero, a la medida del track) ----------------
 def medir_tono(x, notas):
     if notas:
@@ -542,12 +618,12 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
                 _, _, ns = predict(tmp.name, modelo, onset_threshold=.5, frame_threshold=.3, minimum_note_length=80,
                                    minimum_frequency=lo, maximum_frequency=hi)
             os.unlink(tmp.name)
-            notas[k] = [(float(s), float(e), int(p)) for s, e, p, a, _ in ns]
+            notas[k] = [(float(s), float(e), int(p), float(a)) for s, e, p, a, _ in ns]
     except Exception:
         aviso('Basic Pitch no está: uso golpes en vez de notas', 65)
     def env_notas(ns, n):
         e = np.zeros(n)
-        for s0, e0, p in ns:
+        for s0, e0, p, *_ in ns:
             i = int(round(s0 * SR / 256))
             if 0 <= i < n: e[i] += 1
         return np.convolve(e, np.ones(3), 'same')
@@ -678,6 +754,32 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
         if nom[i + 1].startswith('DROP'):
             figs.setdefault('rs', ['riser', 17, 5, 0, .42, -.45, .4, '0', 4]); esc[i].append('rs')
             figs.setdefault('im', ['impacto', 0, 5, 0, .5, .36, .36, '0|||||||', 8]); esc[i + 1].append('im')
+    # detalle de cada paso: fuerza y corrimiento (batería) y nota exacta (bajo y línea)
+    aviso('midiendo acentos, corrimientos y notas', 90)
+    bat_det, bias = {}, []
+    for kk, m in meta.items():
+        if kk not in figs: continue
+        rol = m['rol']
+        fu, co = detalle_pasos(G[rol], steps, fase, segs, m['secs'], m['base'], umbrales.get(rol) if (umbrales and rol in umbrales) else None)
+        bat_det[kk] = [fu, co]; bias += list(co.values())
+    b0 = float(np.median(bias)) if bias else 0   # el retraso fijo de la medición no es groove: se descuenta
+    curva_b = None
+    for kk, (fu, co) in bat_det.items():
+        m = meta[kk]; rol = m['rol']; co = {k: v - b0 for k, v in co.items()}
+        nt, ref = {}, None
+        if rol in ('bajo', 'linea'):
+            if rol == 'bajo':
+                if curva_b is None: curva_b = altura_bajo(pistas['bajo'])
+                nt = notas_pasos(steps, fase, segs, m['secs'], m['base'], curva=curva_b)
+                if not nt: nt = notas_pasos(steps, fase, segs, m['secs'], m['base'], notas=notas['bajo'])
+            else:
+                nt = notas_pasos(steps, fase, segs, m['secs'], m['base'], notas=notas['resto'])
+            if rol == 'linea' and nt and len(set(nt.values())) == 1: nt = {}   # misma nota siempre: es el acorde o el tono del sonido, no una melodía
+            if nt:   # referencia: la tónica de la canción más cerca de donde suena la línea
+                med = float(np.median(list(nt.values())))
+                ref = min((pc + 12 * o for o in range(0, 10)), key=lambda r_: abs(r_ - med))
+        figs[kk][7] = pasos_con_detalle(figs[kk][7], fu, co, nt, ref)
+
     # tope de 16 figuras por canción: se quedan las que más escenas ocupan
     if len(figs) > MAXF:
         uso = collections.Counter(k for e in esc for k in e)
