@@ -38,7 +38,14 @@ set "VP=%~dp0.venv\Scripts\python.exe"
 
 rem ---- 3. herramientas: Demucs, Librosa, Basic Pitch ----
 echo Instalando herramientas, baja cerca de 1 GB...
-"%VP%" -m pip install --upgrade pip
+rem si pip quedo danado (una actualizacion a medias), se reinstala limpio; pip no se actualiza a si mismo
+"%VP%" -m pip --version >nul 2>nul
+if errorlevel 1 (
+  echo Reparando pip...
+  if exist ".venv\Lib\site-packages\pip" rmdir /s /q ".venv\Lib\site-packages\pip"
+  for /d %%d in (".venv\Lib\site-packages\pip-*.dist-info") do rmdir /s /q "%%d"
+  "%VP%" -m ensurepip --default-pip
+)
 "%VP%" -m pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
 "%VP%" -m pip install -r requirements.txt
 "%VP%" -m pip install --no-deps basic-pitch
