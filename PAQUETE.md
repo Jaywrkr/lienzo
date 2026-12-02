@@ -29,8 +29,10 @@ Formas de importarlo:
     "nom": ["INTRO", "..."],  // opcional: nombre de cada escena
     "len": [8, 8, 16, "..."]  // opcional: compases de cada escena (4, 8, 16 o 32)
   },
-  "instrumentos": [           // sonidos nuevos → se instalan en MIS SONIDOS (máx. 24 en total)
-    { "id": "s808toes", "n": "808 TOES", "b": "<base64>" }
+  "instrumentos": [           // sonidos nuevos → se instalan en MIS SONIDOS (máx. 200 en total, desde v121)
+    { "id": "s808toes", "n": "808 TOES", "b": "<base64>" },
+    { "id": "stoesk", "n": "KICK TOES", "b": "<base64>", "c": 1, "f0": 0 },     // v121: recorte del track (suena tal cual)
+    { "id": "stoesb", "n": "BAJO TOES", "b": "<base64>", "c": 1, "f0": 62.5 }   // con tono: se afina a la tónica y sigue la nota de cada paso
   ]
 }
 ```

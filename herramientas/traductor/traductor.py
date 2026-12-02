@@ -727,6 +727,7 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
         # con filtros, la batería separada pierde el cuerpo del kick: se escucha en la mezcla (cada papel en su zona)
         fuente = y if (metodo == 'filtros' and rol in ('kick', 'clap', 'hats', 'perc')) else pistas[pista_de[rol]]
         h = huella_track(fuente, tiempos, rol, largo_h, None if rol == 'kick' else hasta)   # el kick se escucha entero: debajo de 110 Hz no lo pisa nadie
+        m.update(tiempos=tiempos, hasta=hasta, h=h, fuente=fuente)
         son, par, dist = elegir_sonido(rol, h)
         if son: figs[kk][0], figs[kk][1] = son['ty'], son['v']
         elegidos[kk] = {'sonido': (son['ty'] + ' · ' + son['n']) if son else figs[kk][0], 'parecido': par}
@@ -743,6 +744,79 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
                 figs[kk][0], figs[kk][1] = 'tuvoz', 0
                 _, sdv, wv = distancias(rol, h)
                 elegidos[kk] = {'sonido': 'nuevo · ' + nuevos[-1]['n'], 'parecido': round(float(np.clip(1 - d_nuevo / (np.median(distancias(rol, h)[0]) + 1e-9), 0, 1)) * 100)}
+
+    # recortes del propio track: el golpe o la nota más limpia de cada instrumento (promedio de varios). Se usa si se parece más que el sonido del Lienzo
+    aviso('recortando los sonidos del track', 85)
+    import timbre, escucha as ES
+    muestras = {}   # clave de figura → (audio a 44100, f0)
+    def golpe_de(kk, m):
+        rol = m['rol']; tiempos = np.asarray(m.get('tiempos') or [])
+        if not len(tiempos): return None, 0, 0
+        if rol in ('kick', 'clap', 'hats', 'perc'):
+            hasta = m.get('hasta'); tope = {'kick': .45, 'clap': .4, 'hats': .16, 'perc': .3}[rol]
+            largos = [float(np.clip((hasta[hasta > t + .03][0] - t - .006) if hasta is not None and np.any(hasta > t + .03) else tope, .05, tope)) for t in tiempos]
+            otros = [r for r in ('kick', 'clap', 'hats', 'perc') if r != rol]
+            ix = np.clip((tiempos * SR / 256).astype(int), 0, len(G[rol]) - 1)
+            peso = G[rol][ix] / (sum(G[r][ix] for r in otros) + .05 * (G[rol].max() + 1e-9))
+            x, cons = ES.recorte(m['fuente'], tiempos, largos, peso)
+            if rol == 'kick' and x is not None:
+                xl, _ = ES.recorte(m['fuente'], tiempos, [tope] * len(tiempos), peso); x = ES.con_cola(x, xl)
+            return x, 0, cons
+        ns = notas['bajo' if rol == 'bajo' else 'resto'] if rol in ('bajo', 'linea') else []
+        def dentro(t): return any(barras[segs[i][0]] <= t < (barras[segs[i][1]] if segs[i][1] < len(barras) else dur) for i in m['secs'])
+        ns = [n for n in ns if dentro(n[0]) and n[1] - n[0] >= .1]
+        if not ns: return None, 0, 0
+        moda = collections.Counter(n[2] for n in ns).most_common(1)[0][0]
+        sel = [n for n in ns if n[2] == moda]
+        sig = sorted(n[0] for n in ns)
+        largos = [min(n[1] - n[0], .9, next((q - n[0] - .005 for q in sig if q > n[0] + .05), .9)) for n in sel]
+        x, cons = ES.recorte(pistas[pista_de[rol]], [n[0] for n in sel], largos, [n[3] for n in sel])
+        return x, (ES.f0_de(x) if x is not None else 0), cons
+    for kk, m in list(meta.items()):
+        if kk not in figs or m['rol'] == 'voz': continue
+        try:
+            x, f0, cons = golpe_de(kk, m)
+        except Exception:
+            x, f0, cons = None, 0, 0
+        if x is None or len(x) < 1500:
+            if os.environ.get("TRADUCTOR_DEBUG"): print("[debug] sin recorte", kk, flush=True)
+            continue
+        hs = timbre.huella(x, m['rol']); h = m.get('h')
+        par_s = None
+        if hs is not None and h is not None and m['rol'] in catalogo()['roles']:
+            d, sd, w = distancias(m['rol'], h); ds = float(np.sqrt((((hs - h) / sd) ** 2 * w).sum() / w.sum()))
+            par_s = round(float(np.clip(1 - ds / (np.median(d) + 1e-9), 0, 1)) * 100)
+        par_c = elegidos.get(kk, {}).get('parecido') or 0
+        if os.environ.get("TRADUCTOR_DEBUG"): print("[debug] recorte", kk, "constancia", round(cons, 2), "parecido recorte", par_s, "lienzo", par_c, "largo", round(len(x) / SR, 2), flush=True)
+        if cons < .55: continue   # los golpes no se parecen entre sí: el recorte trae mucho de otros instrumentos → queda el sonido del Lienzo
+        sid = 's' + base + kk[:3]
+        nuevos = [n for n in nuevos if n['id'] != sid]
+        nom_rol = {'kick': 'KICK', 'clap': 'CLAP', 'hats': 'HATS', 'perc': 'PERC', 'bajo': 'BAJO', 'linea': 'LÍNEA'}.get(m['rol'], kk.upper()) + ('2' if kk.endswith('2') else '')
+        nuevos.append({'id': sid, 'n': (nom_rol + ' ' + nombre.upper())[:20], 'b': enc(ES.para_lienzo(x)), 'c': 1, 'f0': round(float(f0), 2)})
+        figs[kk] = figs[kk][:10] + [''] * (10 - len(figs[kk][:10])) + [sid]
+        figs[kk][0], figs[kk][1] = 'tuvoz', 0
+        muestras[kk] = [x, f0]
+        elegidos[kk] = {'sonido': 'recorte del track', 'parecido': round(cons * 100), 'muestra': True}   # en un recorte el % es qué tan limpio salió
+    # voz: un pedazo de la frase más fuerte, una vez por compás donde canta
+    if 'vz' in figs and 'vz' in meta and rms(pistas['voz']) > .01:
+        m = meta['vz']; mejor = None
+        for i in m['secs']:
+            for bar in range(segs[i][0], segs[i][1]):
+                a_ = int(barras[bar] * SR); b_ = int((barras[bar + 1] if bar + 1 < len(barras) else dur) * SR)
+                e = rms(pistas['voz'][a_:b_])
+                if mejor is None or e > mejor[0]: mejor = (e, bar)
+        if mejor:
+            bar = mejor[1]; k0 = min(m['base']) if m['base'] else 0; j = fase * 4 + bar * 16 + k0
+            if j < len(steps):
+                t0 = steps[j]; t1 = barras[bar + 1] if bar + 1 < len(barras) else t0 + 2
+                x = np.array(pistas['voz'][int(t0 * SR):int(min(t1, t0 + 2.9) * SR)])
+                if len(x) > SR * .3:
+                    x = x * np.minimum(1, np.minimum(np.arange(len(x)) / 64, (len(x) - np.arange(len(x))) / (.05 * SR)))
+                    sid = 's' + base + 'vz'
+                    nuevos.append({'id': sid, 'n': ('VOZ ' + nombre.upper())[:20], 'b': enc(ES.para_lienzo(x)), 'c': 1, 'f0': 0})
+                    figs['vz'] = ['tuvoz', 0, 5, 0, figs['vz'][4], figs['vz'][5], figs['vz'][6], str(k0), 1, figs['vz'][9] if len(figs['vz']) > 9 else '', sid]
+                    meta['vz']['base'] = [k0]; muestras['vz'] = [x, 0]
+                    elegidos['vz'] = {'sonido': 'recorte de la voz', 'parecido': None, 'muestra': True}
 
     # colchón armónico y efectos de arreglo
     for i, s in enumerate(segs):
@@ -775,10 +849,38 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
             else:
                 nt = notas_pasos(steps, fase, segs, m['secs'], m['base'], notas=notas['resto'])
             if rol == 'linea' and nt and len(set(nt.values())) == 1: nt = {}   # misma nota siempre: es el acorde o el tono del sonido, no una melodía
-            if nt:   # referencia: la tónica de la canción más cerca de donde suena la línea
+            if kk in muestras:
+                if nt and muestras[kk][1]: ref = ES.raiz_lienzo(muestras[kk][1], key_lienzo(pc))   # la tónica donde el Lienzo pone el recorte
+                else: nt = {}; muestras[kk][1] = 0   # sin melodía: el recorte suena tal cual, en su altura real
+            if not nt and not (kk in muestras and not muestras[kk][1]):   # sin melodía medida: la tónica fija (si no, el Lienzo la mueve según dónde está la figura)
+                nt = {k: 0 for k in m['base']}; ref = 0
+            if nt and ref is None:   # referencia: la tónica de la canción más cerca de donde suena la línea
                 med = float(np.median(list(nt.values())))
                 ref = min((pc + 12 * o for o in range(0, 10)), key=lambda r_: abs(r_ - med))
         figs[kk][7] = pasos_con_detalle(figs[kk][7], fu, co, nt, ref)
+
+    for n_ in nuevos:   # el tono final de cada recorte (0 = suena tal cual)
+        for kk, (x, f0) in muestras.items():
+            if len(figs.get(kk, [])) > 10 and figs[kk][10] == n_['id'] and n_.get('c'): n_['f0'] = round(float(f0), 2)
+
+    # escucharse: tocar la traducción como el Lienzo, compararla con la original y ajustar el volumen de cada recorte
+    aviso('escuchando la traducción y comparándola con la original', 93)
+    parecido_total = None
+    try:
+        partes = {}
+        for kk, (x, f0) in muestras.items():
+            if kk not in figs: continue
+            secs = [i for i, e in enumerate(esc) if kk in e]
+            partes[kk] = ES.tocar_figura(figs[kk], ES.nivel_lienzo(x), steps, fase, segs, secs, len(y), f0, key_lienzo(pc))
+        if partes:
+            gan, parecido_total, _ = ES.ajustar(y, partes)
+            gmax = max(gan.values()) if gan else 0
+            if gmax > 0:
+                for kk, g in gan.items():   # el Lienzo: ganancia = vol^1.5 → vol = ganancia^(2/3)
+                    figs[kk][4] = round(float(np.clip((g / gmax) ** (2 / 3), .2, 1.6)), 2)
+            del partes
+    except Exception as e:
+        aviso('no pude escuchar la traducción (' + type(e).__name__ + ')', 93)
 
     # tope de 16 figuras por canción: se quedan las que más escenas ocupan
     if len(figs) > MAXF:
@@ -804,13 +906,13 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
                       'f': figs, 'esc': [' '.join(dict.fromkeys(e)) for e in esc], 'nom': nom, 'len': lens},
           'instrumentos': nuevos}
     resumen = {'nombre': nombre, 'duracion': round(dur, 1), 'tempo': tempo, 'suelo': SUELO_NOM[su], 'tempo_suelo': SUELOS[su][0],
-               'swing': round(sw, 2), 'pulso': pulso_de, 'bateria': bateria_de, 'tono': NOMBRES_ES[pc] + (' mayor' if mayor else ' menor'), 'metodo': metodo,
+               'swing': round(sw, 2), 'parecido': parecido_total, 'pulso': pulso_de, 'bateria': bateria_de, 'tono': NOMBRES_ES[pc] + (' mayor' if mayor else ' menor'), 'metodo': metodo,
                'escenas': [{'n': nom[i], 'compases': segs[i][1] - segs[i][0], 'largo': lens[i],
                             'desde': round(float(barras[segs[i][0]]), 1), 'energia': round(E['total'][i] / total_energia['total'], 2),
                             'figuras': len(set(esc[i]))} for i in range(len(segs))],
                'instrumentos': [{'k': k, 'tipo': f[0], 'nuevo': f[0] == 'tuvoz', 'pasos': f[7] if len(f) > 7 else '',
                                  'sonido': elegidos.get(k, {}).get('sonido', f[0]), 'parecido': elegidos.get(k, {}).get('parecido'),
-                                 'escenas': sum(1 for e in esc if k in e)} for k, f in figs.items()],
+                                 'escenas': sum(1 for e in esc if k in e), 'muestra': bool(elegidos.get(k, {}).get('muestra'))} for k, f in figs.items()],
                'sonidos_nuevos': [n['n'] for n in nuevos]}
     return pq, resumen
 
