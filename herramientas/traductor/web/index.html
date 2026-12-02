@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Traductor · Lienzo</title>
+<style>
+  :root { --bg:#0b0b0a; --tx:#ecebe6; --mu:#8a8983; --ln:#2a2a27; --ac:#ff5a1f; --ok:#5fd16b; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html,body { height:100%; }
+  body { background:var(--bg); color:var(--tx); font:13px/1.5 'Geist Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace; letter-spacing:.02em; }
+  main { max-width:760px; margin:0 auto; padding:56px 32px 80px; min-height:100%; display:flex; flex-direction:column; gap:40px; }
+  header { display:flex; justify-content:space-between; align-items:baseline; }
+  header b { font-weight:500; letter-spacing:.18em; }
+  header span { color:var(--mu); }
+  .zona { display:block; border:1px dashed var(--ln); padding:72px 24px; text-align:center; cursor:pointer; transition:border-color .2s, background .2s; }
+  .zona:hover, .zona.sobre { border-color:var(--tx); background:#121211; }
+  .zona p { color:var(--mu); margin-top:8px; }
+  .zona strong { font-weight:500; letter-spacing:.12em; }
+  .fila { display:flex; gap:12px; align-items:center; }
+  input[type=text] { flex:1; background:transparent; border:1px solid var(--ln); color:var(--tx); font:inherit; padding:12px 14px; outline:none; }
+  input[type=text]:focus { border-color:var(--tx); }
+  button { background:transparent; color:var(--tx); border:1px solid var(--tx); font:inherit; letter-spacing:.12em; padding:12px 18px; cursor:pointer; }
+  button:hover:not(:disabled) { background:var(--tx); color:var(--bg); }
+  button:disabled { opacity:.35; cursor:default; }
+  button.ac { border-color:var(--ac); color:var(--ac); }
+  button.ac:hover:not(:disabled) { background:var(--ac); color:var(--bg); }
+  .prog { display:none; flex-direction:column; gap:10px; }
+  .barra { height:2px; background:var(--ln); position:relative; overflow:hidden; }
+  .barra i { position:absolute; inset:0 auto 0 0; width:0; background:var(--tx); transition:width .4s; }
+  .msg { color:var(--mu); }
+  .res { display:none; flex-direction:column; gap:32px; }
+  .datos { display:grid; grid-template-columns:repeat(4,1fr); border-top:1px solid var(--ln); border-bottom:1px solid var(--ln); }
+  .datos div { padding:14px 0; }
+  .datos em { display:block; font-style:normal; color:var(--mu); font-size:11px; letter-spacing:.14em; }
+  .datos b { font-weight:400; font-size:18px; }
+  h2 { font-weight:400; font-size:11px; letter-spacing:.16em; color:var(--mu); margin-bottom:12px; }
+  .tira { display:flex; gap:3px; height:84px; align-items:flex-end; }
+  .tira div { position:relative; background:#1c1c1a; min-width:24px; display:flex; flex-direction:column; justify-content:flex-end; }
+  .tira div i { display:block; background:var(--tx); opacity:.85; }
+  .tira div span { position:absolute; top:-18px; left:0; font-size:10px; color:var(--mu); white-space:nowrap; overflow:hidden; max-width:100%; }
+  .chips { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:6px; }
+  .chips span { border:1px solid var(--ln); padding:8px 10px; display:flex; flex-direction:column; gap:4px; }
+  .chips span em { font-style:normal; color:var(--mu); font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .chips span i { display:block; height:2px; background:var(--ln); }
+  .chips span i b { display:block; height:2px; background:var(--tx); }
+  .chips span.nuevo { border-color:var(--ac); }
+  .chips span.nuevo i b { background:var(--ac); }
+  .nota { color:var(--mu); font-size:12px; }
+  .err { color:var(--ac); }
+  .estado { color:var(--mu); font-size:11px; letter-spacing:.1em; }
+  .estado b { font-weight:400; color:var(--ok); }
+  .estado b.no { color:var(--ac); }
+  ::-webkit-scrollbar { width:4px; } ::-webkit-scrollbar-thumb { background:var(--ln); }
+  @media (max-width:560px) { main { padding:32px 20px; } .datos { grid-template-columns:repeat(2,1fr); } }
+</style>
+</head>
+<body>
+<main>
+  <header><b>TRADUCTOR</b><span>track → canción del lienzo</span></header>
+
+  <section id="paso1">
+    <label class="zona" id="zona">
+      <strong>SUELTA UNA CANCIÓN AQUÍ</strong>
+      <p>o toca para elegirla · mp3, wav, flac, m4a</p>
+      <input type="file" id="archivo" accept="audio/*,.mp3,.wav,.flac,.m4a,.aiff,.ogg" hidden>
+    </label>
+  </section>
+
+  <div class="fila">
+    <input type="text" id="nombre" maxlength="20" placeholder="nombre de la canción (opcional)" autocomplete="off" spellcheck="false">
+    <button id="ir" disabled>TRADUCIR</button>
+  </div>
+
+  <section class="prog" id="prog">
+    <div class="barra"><i id="barra"></i></div>
+    <div class="msg" id="msg">empezando</div>
+  </section>
+
+  <section class="res" id="res">
+    <div class="datos" id="datos"></div>
+    <div><h2>ESCENAS</h2><div class="tira" id="tira"></div></div>
+    <div><h2>INSTRUMENTOS · RECORTE DEL TRACK O SONIDO DEL LIENZO</h2><div class="chips" id="chips"></div><p class="nota" id="nuevos"></p></div>
+    <div class="fila"><button class="ac" id="bajar">↓ GUARDAR PAQUETE</button><button id="otra">OTRA CANCIÓN</button></div>
+    <p class="nota">En el Lienzo: NUEVA CANCIÓN → ↓ IMPORTAR CANCIÓN. Se agrega al set sin borrar nada.</p>
+  </section>
+
+  <p class="estado" id="estado"></p>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+let elegido = null, tid = null, ocupado = false;
+const NOMBRE = { ktechno: 'KICK', khouse: 'KICK', palmada: 'CLAP', tr909: 'HATS', rimshot: 'PERC', tuvoz: 'SONIDO NUEVO', voz: 'VOZ', pad: 'PAD', drone: 'DRONE', riser: 'SUBIDA', impacto: 'IMPACTO' };
+const ROL = { k: 'KICK', cl: 'CLAP', ch: 'HATS', pc: 'PERC', b: 'BAJO', ln: 'LÍNEA', vz: 'VOZ', pd: 'PAD', dr: 'DRONE', rs: 'SUBIDA', im: 'IMPACTO' };
+
+fetch('/salud').then((r) => r.json()).then((s) => {
+  $('estado').innerHTML = 'SEPARAR INSTRUMENTOS: ' + (s.demucs ? '<b>DEMUCS</b>' : '<b class="no">FILTROS (instala Demucs para más precisión)</b>') +
+    ' · NOTAS: ' + (s.basic_pitch ? '<b>BASIC PITCH</b>' : '<b class="no">SIN NOTAS</b>') +
+    ' · COMPÁS: ' + (s.compas ? '<b>BEAT THIS</b>' : '<b class="no">CÁLCULO PROPIO</b>') +
+    ' · BATERÍA: ' + (s.bateria ? '<b>ADTOF</b>' : '<b class="no">PLANTILLAS</b>') + ' · v' + s.version;
+}).catch(() => { $('estado').textContent = 'el traductor no responde: vuelve a abrirlo'; });
+
+function elegir(f) {
+  if (!f || ocupado) return;
+  elegido = f; $('zona').querySelector('strong').textContent = f.name.toUpperCase();
+  $('zona').querySelector('p').textContent = (f.size / 1048576).toFixed(1) + ' MB · toca para cambiarla';
+  if (!$('nombre').value) { let n = f.name.replace(/\.[^.]+$/, '').replace(/_+/g, ' ').replace(/[\(\[].*?[\)\]]/g, ' ').replace(/\b(official|music|lyrics?|video|audio|visualizer|hd|4k)\b/gi, ' '); if (n.includes(' - ')) n = n.split(' - ').slice(1).join(' - '); $('nombre').value = n.replace(/\s+/g, ' ').replace(/^[\s-]+|[\s-]+$/g, '').slice(0, 20); }
+  $('ir').disabled = false;
+}
+$('archivo').addEventListener('change', (e) => elegir(e.target.files[0]));
+const z = $('zona');
+['dragenter', 'dragover'].forEach((t) => z.addEventListener(t, (e) => { e.preventDefault(); z.classList.add('sobre'); }));
+['dragleave', 'drop'].forEach((t) => z.addEventListener(t, (e) => { e.preventDefault(); z.classList.remove('sobre'); }));
+z.addEventListener('drop', (e) => elegir(e.dataTransfer.files[0]));
+document.addEventListener('dragover', (e) => e.preventDefault());
+document.addEventListener('drop', (e) => { e.preventDefault(); elegir(e.dataTransfer.files[0]); });
+
+function bloquear(si) { ocupado = si; $('ir').disabled = si || !elegido; $('nombre').disabled = si; $('archivo').disabled = si; z.style.opacity = si ? .4 : 1; }
+
+$('ir').addEventListener('click', async () => {
+  if (!elegido || ocupado) return;
+  bloquear(true); $('res').style.display = 'none'; $('prog').style.display = 'flex'; $('barra').style.width = '1%'; $('msg').textContent = 'subiendo la canción a la app (no sale de tu compu)'; $('msg').className = 'msg';
+  try {
+    const r = await fetch('/traducir', { method: 'POST', body: elegido, headers: { 'X-Archivo': unescape(encodeURIComponent(elegido.name)), 'X-Nombre': unescape(encodeURIComponent($('nombre').value.trim())) } });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error || 'error');
+    tid = j.id; seguir();
+  } catch (e) { falla(e.message); }
+});
+
+async function seguir() {
+  try {
+    const r = await fetch('/estado/' + tid); const t = await r.json();
+    $('barra').style.width = (t.avance || 1) + '%'; $('msg').textContent = t.mensaje || '';
+    if (t.estado === 'listo') return mostrar(t.resumen);
+    if (t.estado === 'error') return falla(t.mensaje);
+    setTimeout(seguir, 700);
+  } catch (e) { falla('se perdió la conexión con la app'); }
+}
+
+function falla(m) { $('msg').textContent = m; $('msg').className = 'msg err'; bloquear(false); }
+
+function mostrar(s) {
+  bloquear(false); $('prog').style.display = 'none'; $('res').style.display = 'flex';
+  $('datos').innerHTML = '';
+  for (const [k, v] of [['TEMPO', s.tempo + ' → ' + s.tempo_suelo], ['GÉNERO', s.suelo], ['TONO', s.tono], ['DURA', Math.floor(s.duracion / 60) + ':' + String(Math.round(s.duracion % 60)).padStart(2, '0')]].concat(s.parecido != null ? [['SE PARECE', s.parecido + '%']] : [])) {
+    const d = document.createElement('div'); d.innerHTML = '<em>' + k + '</em><b></b>'; d.querySelector('b').textContent = v; $('datos').append(d);
+  }
+  $('tira').innerHTML = '';
+  for (const e of s.escenas) {
+    const d = document.createElement('div'); d.style.flexGrow = e.compases; d.title = e.n + ' · ' + e.compases + ' compases → ' + e.largo + ' en el lienzo · ' + e.figuras + ' figuras';
+    d.innerHTML = '<span></span><i></i>'; d.querySelector('span').textContent = e.n;
+    d.querySelector('i').style.height = Math.max(6, e.energia * 80) + 'px'; $('tira').append(d);
+  }
+  $('chips').innerHTML = '';
+  for (const i of s.instrumentos) {
+    const c = document.createElement('span'); const base = i.k.replace(/2$/, '');
+    c.innerHTML = '<strong></strong><em></em><i><b></b></i>';
+    c.querySelector('strong').textContent = (ROL[base] || NOMBRE[i.tipo] || i.tipo.toUpperCase()) + (i.k.endsWith('2') ? ' B' : '') + (i.parecido != null ? ' · ' + i.parecido + '%' : '');
+    c.querySelector('em').textContent = (i.sonido || i.tipo).toUpperCase();
+    c.querySelector('b').style.width = (i.parecido != null ? i.parecido : 0) + '%';
+    if (i.nuevo) c.className = 'nuevo'; c.title = (i.muestra ? 'recortado del track: ' : 'sonido del lienzo: ') + (i.sonido || i.tipo) + (i.muestra ? ' · limpio ' : ' · parecido al track ') + (i.parecido != null ? i.parecido + '%' : '—') + ' · pasos ' + i.pasos + ' · en ' + i.escenas + ' escenas'; $('chips').append(c);
+  }
+  $('nuevos').textContent = s.sonidos_nuevos.length ? 'Sonidos nuevos que se instalan en MIS SONIDOS: ' + s.sonidos_nuevos.join(', ') : '';
+}
+
+$('bajar').addEventListener('click', () => { if (tid) location.href = '/paquete/' + tid; });
+$('otra').addEventListener('click', () => { elegido = null; tid = null; $('res').style.display = 'none'; $('nombre').value = ''; $('ir').disabled = true; z.querySelector('strong').textContent = 'SUELTA UNA CANCIÓN AQUÍ'; z.querySelector('p').textContent = 'o toca para elegirla · mp3, wav, flac, m4a'; });
+</script>
+</body>
+</html>
