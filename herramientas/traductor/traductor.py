@@ -586,8 +586,18 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
     # fase del compás: el clap/caja en los tiempos 2 y 4
     def en(e, t):
         i = int(round(t * SR / 256)); return e[i] if 0 <= i < len(e) else 0
-    fase = max(range(4), key=lambda o: sum(en(G['clap'], bts[i]) for i in range(len(bts)) if (i - o) % 4 in (1, 3)) - sum(en(G['clap'], bts[i]) for i in range(len(bts)) if (i - o) % 4 in (0, 2)))
-    if fase_modelo is not None: fase = fase_modelo   # el tiempo 1 que encontró beat_this manda
+    def contra(o): return sum(en(G['clap'], bts[i]) for i in range(len(bts)) if (i - o) % 4 in (1, 3)) - sum(en(G['clap'], bts[i]) for i in range(len(bts)) if (i - o) % 4 in (0, 2))
+    def kick1(o): return sum(en(G['kick'], bts[i]) for i in range(len(bts)) if (i - o) % 4 == 0)
+    fase = max(range(4), key=lambda o: (contra(o), kick1(o)))
+    total_clap = sum(en(G['clap'], t) for t in bts)
+    if fase_modelo is not None:
+        # el tiempo 1 que encontró beat_this manda, salvo que deje el clap en 1 y 3: entonces está corrido un pulso
+        # (el clap en 2 y 4 no distingue entre dos fases a 2 pulsos de distancia: eso sí lo decide beat_this)
+        if contra(fase_modelo) < 0 and total_clap > 0 and -contra(fase_modelo) > .15 * total_clap:
+            fase = max([(fase_modelo + 1) % 4, (fase_modelo + 3) % 4], key=kick1); fase_de = 'beat_this corregido por el clap'
+        else:
+            fase = fase_modelo
+    if os.environ.get('TRADUCTOR_DEBUG'): print('[debug] fase', fase, 'beat_this', fase_modelo, 'clap 2y4 vs 1y3', round(contra(fase), 2), 'de', round(total_clap, 2), flush=True)
 
     aviso('dividiendo en partes', 60)
     segs, barras = secciones(pistas, bts, fase)
