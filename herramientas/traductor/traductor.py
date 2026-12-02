@@ -902,7 +902,7 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
     aviso('listo', 100)
     pq = {'formato': 'lienzo-paquete', 'v': 1,
           'origen': 'traducido de "' + archivo + '" con el Traductor (' + metodo + '): groove, tempo, tono y estructura; sonidos propios',
-          'cancion': {'n': nombre.upper()[:20], 'g': SUELO_NOM[su], 'su': su, 'key': key_lienzo(pc), 'maj': bool(mayor),
+          'cancion': {'n': nombre.upper()[:20], 'g': SUELO_NOM[su], 'su': su, 'bpm': round(float(tempo), 1), 'key': key_lienzo(pc), 'maj': bool(mayor),
                       'f': figs, 'esc': [' '.join(dict.fromkeys(e)) for e in esc], 'nom': nom, 'len': lens},
           'instrumentos': nuevos}
     resumen = {'nombre': nombre, 'duracion': round(dur, 1), 'tempo': tempo, 'suelo': SUELO_NOM[su], 'tempo_suelo': SUELOS[su][0],

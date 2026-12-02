@@ -142,7 +142,7 @@ function falla(m) { $('msg').textContent = m; $('msg').className = 'msg err'; bl
 function mostrar(s) {
   bloquear(false); $('prog').style.display = 'none'; $('res').style.display = 'flex';
   $('datos').innerHTML = '';
-  for (const [k, v] of [['TEMPO', s.tempo + ' → ' + s.tempo_suelo], ['GÉNERO', s.suelo], ['TONO', s.tono], ['DURA', Math.floor(s.duracion / 60) + ':' + String(Math.round(s.duracion % 60)).padStart(2, '0')]].concat(s.parecido != null ? [['SE PARECE', s.parecido + '%']] : [])) {
+  for (const [k, v] of [['TEMPO', s.tempo + ' BPM'], ['GÉNERO', s.suelo], ['TONO', s.tono], ['DURA', Math.floor(s.duracion / 60) + ':' + String(Math.round(s.duracion % 60)).padStart(2, '0')]].concat(s.parecido != null ? [['SE PARECE', s.parecido + '%']] : [])) {
     const d = document.createElement('div'); d.innerHTML = '<em>' + k + '</em><b></b>'; d.querySelector('b').textContent = v; $('datos').append(d);
   }
   $('tira').innerHTML = '';
