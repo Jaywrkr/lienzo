@@ -168,7 +168,7 @@ def afinar_pulso(mezcla, ibi, b0, rango=.03):
         # también el doble y la mitad no: el modelo acierta el pulso, solo se desvía un poco
         sc = np.array([abs(z(b)) for b in c]); b = float(c[int(np.argmax(sc))])
         if sc.max() < 1.5 * abs(z(bpm0)) and abs(b - bpm0) < .05: return ibi, b0   # ya estaba bien
-        st = 60 / b / 4; ph = (-np.angle(z(b)) / (2 * np.pi)) % 1 * st   # dónde caen las semicorcheas
+        st = 60 / b / 4; ph = (np.angle(z(b)) / (2 * np.pi)) % 1 * st   # dónde caen las semicorcheas
         # cuál de las 4 semicorcheas es el pulso: la más cercana a los pulsos del modelo
         ibi2 = 4 * st; cands = [ph + j * st for j in range(4)]
         b0n = min(cands, key=lambda q: min(abs(((q - b0) % ibi2)), abs(((b0 - q) % ibi2))))
@@ -607,6 +607,25 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
     if bm:
         G.update(bm[0]); umbrales = bm[1]; bateria_de = 'ADTOF'
     hop_t = lambda e: np.arange(len(e)) * 256 / SR
+    # control final: el kick y el clap tienen que caer sobre los pasos, no entre dos. Si la grilla quedó corrida, se mueve.
+    try:
+        E = sum(G[r] / (G[r].max() + 1e-9) for r in ('kick', 'clap') if r in G and G[r].max() > 0)
+        if not isinstance(E, int):
+            st0 = float(np.median(np.diff(steps))); w = max(1, int(st0 * .5 * SR / 256)); dv, fu = [], []
+            for t in steps[:-1]:
+                c = int(round(t * SR / 256)); seg = E[max(0, c - w):c + w + 1]
+                if len(seg) < 3: continue
+                i = int(np.argmax(seg)); dv.append(((max(0, c - w) + i) - c) * 256 / SR / st0); fu.append(seg[i])
+            dv = np.array(dv); fu = np.array(fu); sel = fu >= np.percentile(fu, 80)
+            if sel.sum() >= 16:
+                o_ = np.argsort(dv[sel]); cw = np.cumsum(fu[sel][o_] ** 2); corr = float(dv[sel][o_][np.searchsorted(cw, cw[-1] / 2)])
+                if os.environ.get('TRADUCTOR_DEBUG'): print('[debug] grilla corrida', round(corr, 2), 'de paso', flush=True)
+                if abs(corr) > .15:
+                    bts = np.asarray(bts) + corr * st0
+                    while len(bts) > 8 and bts[0] < 0: bts = bts[4:]   # de a un compás: no cambia en qué pulso cae el tiempo 1
+                    steps = grilla(bts)
+    except Exception:
+        pass
     # fase del compás: el clap/caja en los tiempos 2 y 4
     def en(e, t):
         i = int(round(t * SR / 256)); return e[i] if 0 <= i < len(e) else 0

@@ -1,5 +1,6 @@
 # Cambios
 
+- **Traductor 1.6.5** · La grilla quedaba corrida medio paso: cada golpe caía entre dos pasos y salía doble (kick en 0 y 3, 4 y 7…) con corrimientos raros. Era un signo al revés al afinar el arranque; además ahora se revisa al final que el kick y el clap caigan sobre los pasos y, si no, se mueve la grilla.
 - **v122 + Traductor 1.6.4** · Cada canción puede tener su propio tempo: una canción traducida suena a su tempo real (ej. 127) y no al de su género (garage = 132). Si le cambias el suelo a mano, vuelve al tempo del suelo.
 - **Traductor 1.6.3** · Tempo exacto: el detector de compás daba 130,5 en un track de 132 y la grilla se iba corriendo hasta perder un compás al final (todo quedaba fuera de lugar). Ahora el tempo y el arranque se afinan con los golpes reales de toda la canción (al 0,01 BPM).
 - **Traductor 1.6.2** · El instalador ya no se rompe si pip quedó dañado: lo repara solo.

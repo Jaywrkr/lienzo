@@ -17,7 +17,8 @@ P = {'kick': [0, 4, 8, 12], 'clap': [4, 12], 'hat': [2, 6, 10, 14], 'bajo': [3, 
 VEL = {'kick': {0: 1, 4: .45, 8: .8, 12: .45}}
 OFF = {'hat': {6: .25, 14: .25}}
 NOTA = {'bajo': {3: 0, 7: 7, 11: 3, 15: 12}}
-if V: V.VEL = VEL; V.OFF = OFF
+CORRE = float(os.environ.get('PRUEBA_CORRE', '0'))   # mover todo el audio una fracción de paso (la grilla debe encontrarlo)
+if V: V.VEL = VEL; V.OFF = OFF; V.CORRE = CORRE
 G = {'kick': .9, 'clap': .5, 'hat': .35, 'bajo': .6, 'perc': .3, 'lin': .35}
 def tono(x, n):
     if not n: return x
@@ -28,7 +29,7 @@ for nb, ins in partes:
     for b in range(bar0, bar0 + nb):
         for k in ins:
             for s in P[k]:
-                a = int((b * 16 + s + OFF.get(k, {}).get(s, 0)) * st * SR)
+                a = int((b * 16 + s + OFF.get(k, {}).get(s, 0) + CORRE) * st * SR)
                 x = tono(S[k][:int(SR * 1.2)], NOTA.get(k, {}).get(s, 0))
                 if k == 'bajo': x = x[:int(st * 3.5 * SR)]
                 tr[k][a:a + len(x)] += x * G[k] * VEL.get(k, {}).get(s, 1)
