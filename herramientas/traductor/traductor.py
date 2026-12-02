@@ -157,6 +157,27 @@ def pulso(y, mezcla=None):
     return round(tempo * 2) / 2, bts
 
 
+def afinar_pulso(mezcla, ibi, b0, rango=.03):
+    """tempo y fase exactos: el peine de semicorcheas que mejor cae sobre los ataques de toda la canción"""
+    try:
+        o = librosa.onset.onset_strength(y=np.asarray(mezcla, dtype=np.float32), sr=SR, hop_length=256)
+        tt = np.arange(len(o)) * 256 / SR
+        bpm0 = 60 / ibi
+        def z(bpm): return (o * np.exp(2j * np.pi * tt / (60 / bpm / 4))).sum()
+        c = np.arange(bpm0 * (1 - rango), bpm0 * (1 + rango), .01)
+        # también el doble y la mitad no: el modelo acierta el pulso, solo se desvía un poco
+        sc = np.array([abs(z(b)) for b in c]); b = float(c[int(np.argmax(sc))])
+        if sc.max() < 1.5 * abs(z(bpm0)) and abs(b - bpm0) < .05: return ibi, b0   # ya estaba bien
+        st = 60 / b / 4; ph = (-np.angle(z(b)) / (2 * np.pi)) % 1 * st   # dónde caen las semicorcheas
+        # cuál de las 4 semicorcheas es el pulso: la más cercana a los pulsos del modelo
+        ibi2 = 4 * st; cands = [ph + j * st for j in range(4)]
+        b0n = min(cands, key=lambda q: min(abs(((q - b0) % ibi2)), abs(((b0 - q) % ibi2))))
+        if os.environ.get('TRADUCTOR_DEBUG'): print('[debug] tempo afinado', round(bpm0, 2), '→', round(b, 2), flush=True)
+        return ibi2, b0n % ibi2
+    except Exception:
+        return ibi, b0
+
+
 def pulso_modelo(mezcla, dur):
     """beat_this (modelo entrenado): pulsos y tiempo 1 del compás. Devuelve (tempo, pulsos, fase) o None si no está."""
     try:
@@ -173,6 +194,9 @@ def pulso_modelo(mezcla, dur):
         for _ in range(6):
             n = np.round((beats - b0) / ibi); ibi, b0 = np.polyfit(n, beats, 1); ibi = float(ibi)
         b0 = b0 % ibi
+        # afinar el tempo con los golpes reales: los pulsos del modelo se van corriendo en intros sin batería y una recta
+        # con 1 % de error se come un compás entero al final del track. Peine de semicorcheas a 0,01 BPM alrededor.
+        ibi, b0 = afinar_pulso(mezcla, ibi, b0)
         bts = np.arange(b0, dur, ibi)
         # fase del compás: en qué pulso (de cada 4) caen los tiempo 1 que encontró el modelo
         votos = np.zeros(4)
@@ -586,8 +610,18 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
     # fase del compás: el clap/caja en los tiempos 2 y 4
     def en(e, t):
         i = int(round(t * SR / 256)); return e[i] if 0 <= i < len(e) else 0
-    fase = max(range(4), key=lambda o: sum(en(G['clap'], bts[i]) for i in range(len(bts)) if (i - o) % 4 in (1, 3)) - sum(en(G['clap'], bts[i]) for i in range(len(bts)) if (i - o) % 4 in (0, 2)))
-    if fase_modelo is not None: fase = fase_modelo   # el tiempo 1 que encontró beat_this manda
+    def contra(o): return sum(en(G['clap'], bts[i]) for i in range(len(bts)) if (i - o) % 4 in (1, 3)) - sum(en(G['clap'], bts[i]) for i in range(len(bts)) if (i - o) % 4 in (0, 2))
+    def kick1(o): return sum(en(G['kick'], bts[i]) for i in range(len(bts)) if (i - o) % 4 == 0)
+    fase = max(range(4), key=lambda o: (contra(o), kick1(o)))
+    total_clap = sum(en(G['clap'], t) for t in bts)
+    if fase_modelo is not None:
+        # el tiempo 1 que encontró beat_this manda, salvo que deje el clap en 1 y 3: entonces está corrido un pulso
+        # (el clap en 2 y 4 no distingue entre dos fases a 2 pulsos de distancia: eso sí lo decide beat_this)
+        if contra(fase_modelo) < 0 and total_clap > 0 and -contra(fase_modelo) > .15 * total_clap:
+            fase = max([(fase_modelo + 1) % 4, (fase_modelo + 3) % 4], key=kick1); fase_de = 'beat_this corregido por el clap'
+        else:
+            fase = fase_modelo
+    if os.environ.get('TRADUCTOR_DEBUG'): print('[debug] fase', fase, 'beat_this', fase_modelo, 'clap 2y4 vs 1y3', round(contra(fase), 2), 'de', round(total_clap, 2), flush=True)
 
     aviso('dividiendo en partes', 60)
     segs, barras = secciones(pistas, bts, fase)
