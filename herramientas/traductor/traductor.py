@@ -157,6 +157,27 @@ def pulso(y, mezcla=None):
     return round(tempo * 2) / 2, bts
 
 
+def afinar_pulso(mezcla, ibi, b0, rango=.03):
+    """tempo y fase exactos: el peine de semicorcheas que mejor cae sobre los ataques de toda la canción"""
+    try:
+        o = librosa.onset.onset_strength(y=np.asarray(mezcla, dtype=np.float32), sr=SR, hop_length=256)
+        tt = np.arange(len(o)) * 256 / SR
+        bpm0 = 60 / ibi
+        def z(bpm): return (o * np.exp(2j * np.pi * tt / (60 / bpm / 4))).sum()
+        c = np.arange(bpm0 * (1 - rango), bpm0 * (1 + rango), .01)
+        # también el doble y la mitad no: el modelo acierta el pulso, solo se desvía un poco
+        sc = np.array([abs(z(b)) for b in c]); b = float(c[int(np.argmax(sc))])
+        if sc.max() < 1.5 * abs(z(bpm0)) and abs(b - bpm0) < .05: return ibi, b0   # ya estaba bien
+        st = 60 / b / 4; ph = (-np.angle(z(b)) / (2 * np.pi)) % 1 * st   # dónde caen las semicorcheas
+        # cuál de las 4 semicorcheas es el pulso: la más cercana a los pulsos del modelo
+        ibi2 = 4 * st; cands = [ph + j * st for j in range(4)]
+        b0n = min(cands, key=lambda q: min(abs(((q - b0) % ibi2)), abs(((b0 - q) % ibi2))))
+        if os.environ.get('TRADUCTOR_DEBUG'): print('[debug] tempo afinado', round(bpm0, 2), '→', round(b, 2), flush=True)
+        return ibi2, b0n % ibi2
+    except Exception:
+        return ibi, b0
+
+
 def pulso_modelo(mezcla, dur):
     """beat_this (modelo entrenado): pulsos y tiempo 1 del compás. Devuelve (tempo, pulsos, fase) o None si no está."""
     try:
@@ -173,6 +194,9 @@ def pulso_modelo(mezcla, dur):
         for _ in range(6):
             n = np.round((beats - b0) / ibi); ibi, b0 = np.polyfit(n, beats, 1); ibi = float(ibi)
         b0 = b0 % ibi
+        # afinar el tempo con los golpes reales: los pulsos del modelo se van corriendo en intros sin batería y una recta
+        # con 1 % de error se come un compás entero al final del track. Peine de semicorcheas a 0,01 BPM alrededor.
+        ibi, b0 = afinar_pulso(mezcla, ibi, b0)
         bts = np.arange(b0, dur, ibi)
         # fase del compás: en qué pulso (de cada 4) caen los tiempo 1 que encontró el modelo
         votos = np.zeros(4)
