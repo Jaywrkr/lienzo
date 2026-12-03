@@ -573,6 +573,16 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
     y = y2.mean(0); dur = len(y) / SR
 
     pistas, metodo = separar(y2, lambda m: aviso(m, 15))
+    # copia de las pistas separadas de la última canción (carpeta 'ultima' junto al Traductor): sirven para revisar a fondo
+    if nombre != 'AUTOPRUEBA':
+      try:
+        import soundfile as sf
+        d_ult = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ultima'); os.makedirs(d_ult, exist_ok=True)
+        for k_, v_ in pistas.items():
+            sf.write(os.path.join(d_ult, k_ + '.wav'), librosa.resample(np.asarray(v_, dtype=np.float32), orig_sr=SR, target_sr=22050), 22050, subtype='PCM_16')
+        with open(os.path.join(d_ult, 'cancion.txt'), 'w', encoding='utf-8') as f_: f_.write(str(archivo or nombre))
+      except Exception:
+        pass
     aviso('midiendo tempo y compases', 45)
     fase_modelo = None; pulso_de = 'cálculo propio'
     pm = pulso_modelo(y, len(y) / SR)
@@ -751,7 +761,8 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
         if fam_pista[rol] != 'bateria' and rms(pistas[fam_pista[rol]]) < .025 * (rms(y) + 1e-9): continue   # pista casi vacía: es lo que se coló de otros instrumentos
         patrones = {}
         for i, s in enumerate(segs):
-            if E[fam_pista[rol]][i] < .2 * total_energia[fam_pista[rol]]: continue
+            # bajo y línea solo donde de verdad suenan (lo que se cuela en un intro de batería no cuenta)
+            if E[fam_pista[rol]][i] < (.35 if rol in ('bajo', 'linea') else .2) * total_energia[fam_pista[rol]]: continue
             p, pres, sw = pasos_seccion(env, steps, fase, s[0], s[1], .3 if (rol in ('kick', 'clap', 'hats', 'perc') and plant) else .5,
                                        umbrales.get(rol) if umbrales else None)   # con la batería separada por papel, los golpes suaves también cuentan
             if os.environ.get('TRADUCTOR_DEBUG'): print('[debug]', rol, 'sección', i, 'compases', s, '→', p, 'contraste', round(float(pres), 2), flush=True)
@@ -841,8 +852,10 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
             ix = np.clip((tiempos * SR / 256).astype(int), 0, len(G[rol]) - 1)
             peso = G[rol][ix] / (sum(G[r][ix] for r in otros) + .05 * (G[rol].max() + 1e-9))
             x, cons = ES.recorte(m['fuente'], tiempos, largos, peso)
-            if rol == 'kick' and x is not None:
-                xl, _ = ES.recorte(m['fuente'], tiempos, [tope] * len(tiempos), peso); x = ES.con_cola(x, xl)
+            if x is not None and (rol == 'kick' or (rol == 'clap' and len(x) < .15 * SR)):
+                # el golpe se corta antes del siguiente; el kick recupera su cola grave y un clap muy cortado su cuerpo (debajo de los hats)
+                lt = tope if rol == 'kick' else .25
+                xl, _ = ES.recorte(m['fuente'], tiempos, [lt] * len(tiempos), peso); x = ES.con_cola(x, xl, 180 if rol == 'kick' else 3500)
             return x, 0, cons
         ns = notas['bajo' if rol == 'bajo' else 'resto'] if rol in ('bajo', 'linea') else []
         def dentro(t): return any(barras[segs[i][0]] <= t < (barras[segs[i][1]] if segs[i][1] < len(barras) else dur) for i in m['secs'])
@@ -851,7 +864,8 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
         moda = collections.Counter(n[2] for n in ns).most_common(1)[0][0]
         sel = [n for n in ns if n[2] == moda]
         sig = sorted(n[0] for n in ns)
-        largos = [min(n[1] - n[0], .9, next((q - n[0] - .005 for q in sig if q > n[0] + .05), .9)) for n in sel]
+        # el bajo dura lo que dura su nota (aunque otra nota más débil empiece encima): un bajo sostenido no queda en un golpecito
+        largos = [min(n[1] - n[0], .6) if rol == 'bajo' else min(n[1] - n[0], .9, next((q - n[0] - .005 for q in sig if q > n[0] + .05), .9)) for n in sel]
         x, cons = ES.recorte(pistas[pista_de[rol]], [n[0] for n in sel], largos, [n[3] for n in sel])
         return x, (ES.f0_de(x) if x is not None else 0), cons
     for kk, m in list(meta.items()):

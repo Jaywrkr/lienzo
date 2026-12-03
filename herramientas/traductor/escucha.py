@@ -58,7 +58,11 @@ def recorte(src, tiempos, largos, peso=None, n=8):
     ref = trozos[0]; al = [ref] + [_alinear(ref, t) for t in trozos[1:]]
     x = np.mean(al, 0) if len(al) > 2 else al[0]
     # constancia: si los golpes son el mismo sonido, cada uno se parece al promedio; lo que se cuela de otros instrumentos varía
-    cons = float(np.mean([np.dot(a, x) / (np.linalg.norm(a) * np.linalg.norm(x) + 1e-9) for a in al])) if len(al) > 2 else 0.
+    cors = [np.dot(a, x) / (np.linalg.norm(a) * np.linalg.norm(x) + 1e-9) for a in al]
+    cons = float(np.mean(cors)) if len(al) > 2 else 0.
+    # se usa el golpe real más parecido al promedio, no el promedio: promediar borra el ruido del clap y los armónicos
+    # del bajo (fases distintas) y deja un sonido apagado y flojo
+    if len(al) > 2: x = al[int(np.argmax(cors))].copy()
     f = np.minimum(1, np.minimum(np.arange(len(x)) / 32, (len(x) - np.arange(len(x))) / (.012 * SR)))
     x = x * f
     return x / (np.max(np.abs(x)) + 1e-9) * .9, cons
