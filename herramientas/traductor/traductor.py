@@ -595,7 +595,15 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
     umbrales = None; bateria_de = 'plantillas'
     bm = bateria_modelo(y, len(G['kick']))   # ADTOF se entrenó con canciones completas: escucha la mezcla
     if bm:
+        kick_pista = G['kick']
         G.update(bm[0]); umbrales = bm[1]; bateria_de = 'ADTOF'
+        # el modelo a veces no reconoce un kick (sintético, 808 muy grave): solo lo ve cuando coincide con la caja.
+        # Los golpes graves fuertes de la pista de batería también cuentan como kick.
+        if 'kick' in umbrales and np.any(kick_pista):
+            n_ = min(len(kick_pista), len(G['kick']))
+            kp = kick_pista[:n_] / (np.percentile(kick_pista[:n_], 99.5) + 1e-9)
+            extra = np.where(kp > .4, umbrales['kick'] * 1.5 * np.clip(kp, 0, 1.5), 0)
+            G['kick'] = np.maximum(G['kick'][:n_], extra)
     # control final: el kick y el clap tienen que caer sobre los pasos, no entre dos. Si la grilla quedó corrida, se mueve.
     DIAG = {'pulso': pulso_de, 'bateria': bateria_de, 'separacion': metodo, 'grilla_corrida': 0.0, 'fase_beat_this': fase_modelo}
     try:
