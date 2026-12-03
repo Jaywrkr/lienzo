@@ -97,7 +97,7 @@
     <div id="escuchar"><h2 id="esch">ESCUCHAR · LA ORIGINAL Y LA TRADUCCIÓN EN EL MISMO PUNTO</h2>
       <div class="ab"><button class="play" id="abplay">PLAY</button><button id="aborig" class="on">ORIGINAL</button><button id="abtrad">TRADUCCIÓN</button></div>
       <div class="linea" id="ablinea"><i id="abpos"></i></div>
-      <audio id="aud-orig" preload="auto"></audio><audio id="aud-trad" preload="auto"></audio></div>
+      </div>
     <div class="fila"><button class="ac" id="bajar">↓ GUARDAR PAQUETE</button><button id="otra">OTRA CANCIÓN</button></div>
     <p class="nota">En el Lienzo: NUEVA CANCIÓN → ↓ IMPORTAR CANCIÓN. Se agrega al set sin borrar nada.</p>
   </section>
@@ -137,7 +137,7 @@ function bloquear(si) { ocupado = si; $('ir').disabled = si || !elegido; $('nomb
 
 $('ir').addEventListener('click', async () => {
   if (!elegido || ocupado) return;
-  bloquear(true); AO.pause(); AT.pause(); $('res').style.display = 'none'; $('prueba').style.display = 'none'; $('prog').style.display = 'flex'; $('barra').style.width = '1%'; $('msg').textContent = 'subiendo la canción a la app (no sale de tu compu)'; $('msg').className = 'msg';
+  bloquear(true); abParar(); $('res').style.display = 'none'; $('prueba').style.display = 'none'; $('prog').style.display = 'flex'; $('barra').style.width = '1%'; $('msg').textContent = 'subiendo la canción a la app (no sale de tu compu)'; $('msg').className = 'msg';
   try {
     const r = await fetch('/traducir', { method: 'POST', body: elegido, headers: { 'X-Archivo': unescape(encodeURIComponent(elegido.name)), 'X-Nombre': unescape(encodeURIComponent($('nombre').value.trim())) } });
     const j = await r.json(); if (!r.ok) throw new Error(j.error || 'error');
@@ -182,24 +182,40 @@ function mostrar(s) {
   $('nuevos').textContent = s.sonidos_nuevos.length ? 'Sonidos nuevos que se instalan en MIS SONIDOS: ' + s.sonidos_nuevos.join(', ') : '';
 }
 
-// --- escuchar A/B: las dos suenan juntas en el mismo punto; el botón elige cuál se oye
-const AO = $('aud-orig'), AT = $('aud-trad'); let abT = false;
-function prepararAB(suenan) {
-  AO.pause(); AT.pause(); $('abplay').textContent = 'PLAY';
+// --- escuchar A/B (Web Audio): las dos se bajan enteras y suenan juntas, al mismo sample; el botón elige cuál se oye
+let AC = null, BUF = {}, GAN = {}, FUE = [], abT = false, abIni = 0, abPos = 0, abSonando = false, abListo = false, abRaf = 0;
+const abDur = () => Math.max(BUF.orig ? BUF.orig.duration : 0, BUF.trad ? BUF.trad.duration : 0);
+function abEstado(t) { $('abplay').textContent = t; }
+function abParar() { FUE.forEach((f) => { try { f.stop(); } catch (e) {} }); FUE = []; if (abSonando && AC) abPos = AC.currentTime - abIni; abSonando = false; cancelAnimationFrame(abRaf); }
+async function prepararAB(suenan) {
+  abParar(); abPos = 0; abListo = false; BUF = {}; $('abpos').style.width = '0%';
   if (!suenan) { $('escuchar').style.display = 'none'; return; }
   $('escuchar').style.display = 'block';
   $('esch').textContent = 'ESCUCHAR · LA TRADUCCIÓN SUENA CON ' + suenan.map((k) => ROL[k.replace(/2$/, '')] || k.toUpperCase()).join(', ') + ' (LO QUE NO SALE DEL TRACK SOLO SUENA EN EL LIENZO)';
-  AO.src = '/audio/' + tid + '/orig'; AT.src = '/audio/' + tid + '/trad'; ab(false);
+  ab(false); abEstado('CARGANDO…'); const yo = tid;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    for (const k of ['orig', 'trad']) {
+      const r = await fetch('/audio/' + yo + '/' + k); if (!r.ok) throw new Error('no llegó el audio ' + k);
+      BUF[k] = await AC.decodeAudioData(await r.arrayBuffer());
+      if (!GAN[k]) { GAN[k] = AC.createGain(); GAN[k].connect(AC.destination); }
+    }
+    if (yo !== tid) return; abListo = true; ab(abT); abEstado('PLAY');
+  } catch (e) { abEstado('SIN AUDIO'); $('esch').textContent = 'ESCUCHAR · NO SE PUDO CARGAR EL AUDIO: ' + e.message; }
 }
-function ab(t) { abT = t; AO.muted = t; AT.muted = !t; $('aborig').classList.toggle('on', !t); $('abtrad').classList.toggle('on', t); }
+function abTocar() {
+  if (!abListo) return; abParar(); if (abPos >= abDur() - .05) abPos = 0;
+  AC.resume(); const t0 = AC.currentTime + .05; abIni = t0 - abPos;
+  for (const k of ['orig', 'trad']) { const f = AC.createBufferSource(); f.buffer = BUF[k]; f.connect(GAN[k]); if (abPos < BUF[k].duration) f.start(t0, abPos); FUE.push(f); }
+  abSonando = true; abEstado('PAUSA');
+  const mover = () => { const t = AC.currentTime - abIni; $('abpos').style.width = Math.min(100, t / abDur() * 100) + '%'; if (t >= abDur()) { abParar(); abPos = 0; abEstado('PLAY'); return; } abRaf = requestAnimationFrame(mover); };
+  abRaf = requestAnimationFrame(mover);
+}
+function ab(t) { abT = t; if (GAN.orig) { GAN.orig.gain.value = t ? 0 : 1; GAN.trad.gain.value = t ? 1 : 0; } $('aborig').classList.toggle('on', !t); $('abtrad').classList.toggle('on', t); }
 $('aborig').addEventListener('click', () => ab(false));
 $('abtrad').addEventListener('click', () => ab(true));
-$('abplay').addEventListener('click', () => {
-  if (AO.paused) { AT.currentTime = AO.currentTime; AO.play(); AT.play(); $('abplay').textContent = 'PAUSA'; }
-  else { AO.pause(); AT.pause(); $('abplay').textContent = 'PLAY'; }
-});
-AO.addEventListener('timeupdate', () => { if (AO.duration) $('abpos').style.width = (AO.currentTime / AO.duration * 100) + '%'; if (Math.abs(AT.currentTime - AO.currentTime) > .08) AT.currentTime = AO.currentTime; });
-$('ablinea').addEventListener('click', (e) => { if (!AO.duration) return; const r = e.currentTarget.getBoundingClientRect(); AO.currentTime = AT.currentTime = (e.clientX - r.left) / r.width * AO.duration; });
+$('abplay').addEventListener('click', () => { if (!abListo) return; if (abSonando) { abParar(); abEstado('PLAY'); } else abTocar(); });
+$('ablinea').addEventListener('click', (e) => { if (!abListo) return; const r = e.currentTarget.getBoundingClientRect(); const seguir_ = abSonando; abParar(); abPos = (e.clientX - r.left) / r.width * abDur(); $('abpos').style.width = (abPos / abDur() * 100) + '%'; if (seguir_) abTocar(); });
 document.addEventListener('keydown', (e) => { if ($('escuchar').style.display === 'none' || e.target.tagName === 'INPUT') return; if (e.code === 'Space') { e.preventDefault(); $('abplay').click(); } if (e.key === 'a' || e.key === 'A') ab(!abT); });
 
 // --- autoprueba
@@ -227,7 +243,7 @@ $('auto').addEventListener('click', async () => {
 });
 
 $('bajar').addEventListener('click', () => { if (tid) location.href = '/paquete/' + tid; });
-$('otra').addEventListener('click', () => { AO.pause(); AT.pause(); elegido = null; tid = null; $('res').style.display = 'none'; $('nombre').value = ''; $('ir').disabled = true; z.querySelector('strong').textContent = 'SUELTA UNA CANCIÓN AQUÍ'; z.querySelector('p').textContent = 'o toca para elegirla · mp3, wav, flac, m4a'; });
+$('otra').addEventListener('click', () => { abParar(); abListo = false; elegido = null; tid = null; $('res').style.display = 'none'; $('nombre').value = ''; $('ir').disabled = true; z.querySelector('strong').textContent = 'SUELTA UNA CANCIÓN AQUÍ'; z.querySelector('p').textContent = 'o toca para elegirla · mp3, wav, flac, m4a'; });
 </script>
 </body>
 </html>

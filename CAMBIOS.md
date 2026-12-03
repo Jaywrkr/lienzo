@@ -1,5 +1,6 @@
 # Cambios
 
+- **Traductor 1.7.6** · ESCUCHAR no sonaba en tu PC. Ahora baja la original y la traducción enteras y las toca juntas en el mismo punto; mientras carga dice CARGANDO y, si algo falla, dice qué pasó.
 - **Traductor 1.7.5** · El detector de batería no reconocía algunos kicks (solo los veía cuando caían junto con el clap). Ahora los golpes graves fuertes de la pista de batería también cuentan como kick, sin cambiar la fuerza de cada golpe.
 - **Traductor 1.7.4** · El kick de la autoprueba era un tono grave sin golpe de ataque y el detector de batería no lo reconocía como kick (en tus canciones reales sí los encuentra en 0 4 8 12). Ahora la canción de prueba usa un kick como el de una 909, con golpe. Se quitó la regla de 1.7.3: no ayudaba y metía golpes falsos.
 - **Traductor 1.7.3** · La autoprueba ya pasó tempo, clap, hats y bajo en tu compu; faltaba el kick del tiempo 1. Un golpe que suena claro en casi todos los compases ahora cuenta aunque el detector de batería lo marque bajo su umbral (pasa cuando una nota larga del bajo lo tapa). Si una prueba falla, muestra en cuántos compases sonó cada paso.
