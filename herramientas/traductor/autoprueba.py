@@ -99,7 +99,12 @@ def correr(aviso=lambda m, p=None: None):
         p = pasos_de(rol)
         if p is None: chk(nombre, False, 'no lo encontró'); continue
         got = sorted(p)
-        chk(nombre, got == esperado, f"pasos {' '.join(map(str, got))} (son {' '.join(map(str, esperado))})")
+        extra = ''
+        if got != esperado:   # para revisar: en cuántos compases sonó cada paso
+            fs = por_rol.get(rol) or []; f = max(fs, key=lambda q: q['escenas'])
+            gp = diag.get('instrumentos', {}).get(f['k'], {}).get('golpes_por_paso') or []
+            extra = ' · sonó en ' + ' '.join(f'{k}:{v:g}' for k, v in enumerate(gp) if v)
+        chk(nombre, got == esperado, f"pasos {' '.join(map(str, got))} (son {' '.join(map(str, esperado))})" + extra)
     p = pasos_de('bajo')
     if p is None: chk('Bajo', False, 'no lo encontró')
     else:
