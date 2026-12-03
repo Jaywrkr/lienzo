@@ -615,8 +615,23 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
                     bts = np.asarray(bts) + corr * st0
                     while len(bts) > 8 and bts[0] < 0: bts = bts[4:]   # de a un compás: no cambia en qué pulso cae el tiempo 1
                     steps = grilla(bts)
+                # y cuál de las 4 semicorcheas es el pulso: en la música de baile el kick y el clap caen en los pulsos, no entre ellos.
+                # (el detector de compás a veces deja los pulsos una semicorchea antes o después: todo el patrón sale corrido 1 paso)
+                st0 = float(np.median(np.diff(steps)))
+                def en_pulsos(sh):
+                    t_ = np.asarray(bts) + sh * st0
+                    ix = np.clip(np.round(t_ * SR / 256).astype(int), 0, len(E) - 1)
+                    return float(np.sum([E[np.clip(ix + d, 0, len(E) - 1)].max() if False else E[np.clip(ix + d, 0, len(E) - 1)] for d in (-1, 0, 1)], axis=0).sum())
+                pun = {sh: en_pulsos(sh) for sh in (-1, 0, 1, 2)}
+                mejor = max(pun, key=pun.get)
+                DIAG['semicorchea_corrida'] = mejor; DIAG['energia_en_pulsos'] = {str(k_): round(v_, 1) for k_, v_ in pun.items()}
+                if os.environ.get('TRADUCTOR_DEBUG'): print('[debug] pulsos corridos', mejor, 'semicorcheas', {k_: round(v_, 1) for k_, v_ in pun.items()}, flush=True)
+                if mejor != 0 and pun[mejor] > 1.15 * pun[0]:
+                    bts = np.asarray(bts) + mejor * st0
+                    while len(bts) > 8 and bts[0] < 0: bts = bts[4:]
+                    steps = grilla(bts)
     except Exception:
-        pass
+        if os.environ.get('TRADUCTOR_DEBUG'): traceback.print_exc()
     plant = catalogo().get('plantillas'); kick_fuerte = None
     if plant and not bm:   # mejor: en cada paso de la grilla, qué papel acaba de entrar (plantillas de los sonidos del Lienzo)
         import timbre
@@ -725,6 +740,7 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
     for clave, rol, ty, v, x, yy, fx in ROL:
         env = G[rol]
         if not np.any(env): continue
+        if fam_pista[rol] != 'bateria' and rms(pistas[fam_pista[rol]]) < .025 * (rms(y) + 1e-9): continue   # pista casi vacía: es lo que se coló de otros instrumentos
         patrones = {}
         for i, s in enumerate(segs):
             if E[fam_pista[rol]][i] < .2 * total_energia[fam_pista[rol]]: continue
