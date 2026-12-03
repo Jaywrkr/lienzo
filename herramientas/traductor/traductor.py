@@ -343,10 +343,6 @@ def pasos_seccion(env, steps, fase, a_bar, b_bar, corte=.5, umbral=None):
         on = (M >= umbral)
         frac = on.mean(0); base = [k for k in range(16) if frac[k] >= .5]
         if not base: return None, 0, 0
-        # además: un paso que suena claro en casi todos los compases aunque el modelo lo marque bajo su umbral
-        # (p. ej. un kick tapado por una nota de bajo larga) se cuenta igual: comparado con los pasos que sí suenan, no con el umbral fijo
-        med = np.median(M, 0); ref_ = float(np.median(med[base])); piso = float(np.median(med)) + 1e-6
-        base = sorted(set(base) | {k for k in range(16) if med[k] >= .35 * ref_ and med[k] >= 4 * piso and (M[:, k] >= .25 * ref_).mean() >= .6})
         filas = [base]
         if len(M) >= 4:
             rem = [k for k in range(16) if on[3::4, k].mean() >= .5]

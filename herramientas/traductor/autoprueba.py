@@ -2,7 +2,7 @@
 que usa con tus canciones). Dice qué parte funciona y cuál no, sin tener que escuchar nada.
 
 La canción: 126 BPM, empieza un poco corrida (como casi todos los mp3), kick en 0 4 8 12, clap en 4 12,
-hats en 2 6 10 14 y un bajo que toca las notas 0 7 3 12 (en semitonos) en los pasos 3 7 11 15.
+hats en 2 6 10 14 (sonidos parecidos a los de una 909) y un bajo que toca las notas 0 7 3 12 (en semitonos) en los pasos 3 7 11 15.
 Uso suelto: python autoprueba.py"""
 import os, sys, tempfile
 import numpy as np
@@ -18,9 +18,14 @@ PARTES = [(8, 'kh'), (16, 'kchb'), (8, 'hb'), (16, 'kchb'), (4, 'k')]
 
 
 def _kick(r):
+    # como un kick de verdad (909/house): golpe de ataque + caída rápida de tono + cuerpo grave
     t = np.arange(int(.35 * SR)) / SR
-    f = 50 + 100 * np.exp(-t * 30)
-    return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 9)
+    f = 48 + 240 * np.exp(-t * 45)
+    cuerpo = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 8)
+    from scipy.signal import butter, sosfilt
+    click = sosfilt(butter(2, [700, 3500], 'bandpass', fs=SR, output='sos'), r.standard_normal(len(t))) * np.exp(-t * 400)
+    x = cuerpo + .3 * click / (np.max(np.abs(click)) + 1e-9)
+    return x / np.max(np.abs(x))
 
 
 def _clap(r):

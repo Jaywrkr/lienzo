@@ -1,5 +1,6 @@
 # Cambios
 
+- **Traductor 1.7.4** · El kick de la autoprueba era un tono grave sin golpe de ataque y el detector de batería no lo reconocía como kick (en tus canciones reales sí los encuentra en 0 4 8 12). Ahora la canción de prueba usa un kick como el de una 909, con golpe. Se quitó la regla de 1.7.3: no ayudaba y metía golpes falsos.
 - **Traductor 1.7.3** · La autoprueba ya pasó tempo, clap, hats y bajo en tu compu; faltaba el kick del tiempo 1. Un golpe que suena claro en casi todos los compases ahora cuenta aunque el detector de batería lo marque bajo su umbral (pasa cuando una nota larga del bajo lo tapa). Si una prueba falla, muestra en cuántos compases sonó cada paso.
 - **Traductor 1.7.2** · La autoprueba en tu compu mostró todo corrido un paso (kick en 5 9 13 en vez de 0 4 8 12): el detector de compás dejaba los pulsos una semicorchea antes. Ahora el pulso se pone donde caen el kick y el clap. Y una pista casi vacía (lo que se cuela de otros instrumentos) ya no crea un instrumento falso.
 - **Traductor 1.7.1** · El instalador usa siempre Python 3.12 (con versiones más nuevas Demucs y torch no se instalan y el Traductor se quedaba sin herramientas). Si el entorno es de otra versión o quedó dañado, lo rehace desde cero, y al final revisa que todo esté; si falta algo lo dice en vez de abrir a medias.
