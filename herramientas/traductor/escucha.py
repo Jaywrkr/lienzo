@@ -42,7 +42,7 @@ def _alinear(ref, x, max_lag=int(.003 * SR)):
     return np.concatenate([np.zeros(bl), x])[:len(x)] if bl > 0 else np.concatenate([x[-bl:], np.zeros(-bl)])
 
 
-def recorte(src, tiempos, largos, peso=None, n=8):
+def recorte(src, tiempos, largos, peso=None, n=8, grave=False):
     """promedio de los n golpes más limpios, alineados al ataque. largos[i] = cuánto dura antes de que entre otra cosa"""
     if not len(tiempos): return None, 0.
     orden = np.argsort(-np.asarray(peso)) if peso is not None else np.arange(len(tiempos))
@@ -58,7 +58,12 @@ def recorte(src, tiempos, largos, peso=None, n=8):
     ref = trozos[0]; al = [ref] + [_alinear(ref, t) for t in trozos[1:]]
     x = np.mean(al, 0) if len(al) > 2 else al[0]
     # constancia: si los golpes son el mismo sonido, cada uno se parece al promedio; lo que se cuela de otros instrumentos varía
-    cors = [np.dot(a, x) / (np.linalg.norm(a) * np.linalg.norm(x) + 1e-9) for a in al]
+    if grave:   # kick: lo que lo define es el golpe grave; el hat que cae encima cambia de golpe en golpe y no cuenta
+        from scipy.signal import butter, sosfiltfilt
+        sos = butter(4, 300, 'lowpass', fs=SR, output='sos'); lg = [sosfiltfilt(sos, a) for a in al]; xg = np.mean(lg, 0)
+        cors = [np.dot(a, xg) / (np.linalg.norm(a) * np.linalg.norm(xg) + 1e-9) for a in lg]
+    else:
+        cors = [np.dot(a, x) / (np.linalg.norm(a) * np.linalg.norm(x) + 1e-9) for a in al]
     cons = float(np.mean(cors)) if len(al) > 2 else 0.
     # se usa el golpe real más parecido al promedio, no el promedio: promediar borra el ruido del clap y los armónicos
     # del bajo (fases distintas) y deja un sonido apagado y flojo
@@ -113,7 +118,7 @@ def _tokens(fila):
     return out
 
 
-def tocar_figura(fig, audio, steps, fase, segs, secs, n_total, f0=0, key=0):
+def tocar_figura(fig, audio, steps, fase, segs, secs, n_total, f0=0, key=0, giro=0):
     """audio de una figura en las secciones donde suena. audio = el sonido (ya con el nivel del Lienzo).
     Con tono (f0>0) el Lienzo lo afina a su tónica (raiz_lienzo) y le suma la nota de cada paso."""
     y = np.zeros(n_total, dtype=np.float32); st = float(np.median(np.diff(steps)))
@@ -122,7 +127,7 @@ def tocar_figura(fig, audio, steps, fase, segs, secs, n_total, f0=0, key=0):
     cache = {}
     for i in secs:
         for bar in range(segs[i][0], segs[i][1]):
-            fila = filas[bar % len(filas)] if filas else []
+            fila = filas[(bar - giro) % len(filas)] if filas else []
             for k, v, n, t in fila:
                 j = fase * 4 + bar * 16 + k
                 if j >= len(steps): continue

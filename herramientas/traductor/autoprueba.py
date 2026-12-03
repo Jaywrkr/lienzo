@@ -111,6 +111,9 @@ def correr(aviso=lambda m, p=None: None):
             extra = ' · sonó en ' + ' '.join(f'{k}:{v:g}' for k, v in enumerate(gp) if v)
         chk(nombre, got == esperado, f"pasos {' '.join(map(str, got))} (son {' '.join(map(str, esperado))})" + extra)
     p = pasos_de('bajo')
+    bf = diag.get('bajo_frase')
+    if bf and bf.get('filas'):   # el bajo ya viene nota por nota (puede ir repartido en varios sonidos): se revisa la frase medida
+        p = {int(k): v for k, v in bf['filas'][0].items()}
     if p is None: chk('Bajo', False, 'no lo encontró')
     else:
         got = sorted(p); notas = [p[k] for k in got]

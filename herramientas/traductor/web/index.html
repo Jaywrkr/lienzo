@@ -171,9 +171,9 @@ function mostrar(s) {
   }
   $('chips').innerHTML = '';
   for (const i of s.instrumentos) {
-    const c = document.createElement('span'); const base = i.k.replace(/2$/, '');
+    const c = document.createElement('span'); const base = i.k.replace(/[2-4]$/, '');
     c.innerHTML = '<strong></strong><em></em><i><b></b></i>';
-    c.querySelector('strong').textContent = (ROL[base] || NOMBRE[i.tipo] || i.tipo.toUpperCase()) + (i.k.endsWith('2') ? ' B' : '') + (i.parecido != null ? ' · ' + i.parecido + '%' : '');
+    c.querySelector('strong').textContent = (ROL[base] || NOMBRE[i.tipo] || i.tipo.toUpperCase()) + (i.k.endsWith('2') ? ' B' : i.k.endsWith('3') ? ' C' : i.k.endsWith('4') ? ' D' : '') + (i.parecido != null ? ' · ' + i.parecido + '%' : '');
     c.querySelector('em').textContent = (i.sonido || i.tipo).toUpperCase();
     c.querySelector('b').style.width = (i.parecido != null ? i.parecido : 0) + '%';
     if (i.nuevo) c.className = 'nuevo'; c.title = (i.muestra ? 'recortado del track: ' : 'sonido del lienzo: ') + (i.sonido || i.tipo) + (i.muestra ? ' · limpio ' : ' · parecido al track ') + (i.parecido != null ? i.parecido + '%' : '—') + ' · pasos ' + i.pasos + ' · en ' + i.escenas + ' escenas'; $('chips').append(c);
@@ -191,7 +191,7 @@ async function prepararAB(suenan) {
   abParar(); abPos = 0; abListo = false; BUF = {}; $('abpos').style.width = '0%';
   if (!suenan) { $('escuchar').style.display = 'none'; return; }
   $('escuchar').style.display = 'block';
-  $('esch').textContent = 'ESCUCHAR · LA TRADUCCIÓN SUENA CON ' + suenan.map((k) => ROL[k.replace(/2$/, '')] || k.toUpperCase()).join(', ') + ' (LO QUE NO SALE DEL TRACK SOLO SUENA EN EL LIENZO)';
+  $('esch').textContent = 'ESCUCHAR · LA TRADUCCIÓN SUENA CON ' + suenan.map((k) => ROL[k.replace(/[2-4]$/, '')] || k.toUpperCase()).join(', ') + ' (LO QUE NO SALE DEL TRACK SOLO SUENA EN EL LIENZO)';
   ab(false); abEstado('CARGANDO…'); const yo = tid;
   try {
     AC = AC || new (window.AudioContext || window.webkitAudioContext)();
