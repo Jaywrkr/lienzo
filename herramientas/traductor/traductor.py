@@ -580,6 +580,8 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
         tempo, bts, fase_modelo = pm; pulso_de = 'beat_this'
     else:
         tempo, bts = pulso(pistas['bateria'] if rms(pistas['bateria']) > .01 else y, y)
+        if tempo < 85:   # la música de baile no va tan lento: tomó un pulso de cada dos
+            bts = np.sort(np.concatenate([bts, (np.asarray(bts[:-1]) + np.asarray(bts[1:])) / 2])); tempo = tempo * 2
     steps = grilla(bts)
 
     aviso('buscando el tono', 50)
@@ -590,24 +592,12 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
     B = pistas['bateria']
     G = {'kick': envolvente(B, hi=110), 'clap': envolvente(B, 1200, 5000), 'hats': envolvente(B, lo=7000),
          'perc': envolvente(B, 300, 1100)}
-    plant = catalogo().get('plantillas'); kick_fuerte = None
-    if plant:   # mejor: en cada paso de la grilla, qué papel acaba de entrar (plantillas de los sonidos del Lienzo)
-        import timbre
-        roles_b, fuerza = timbre.golpes_por_papel(B, steps, plant)
-        n = len(G['kick'])
-        parte = fuerza / (fuerza.sum(1, keepdims=True) + 1e-9)
-        for k, r in enumerate(roles_b):
-            e = np.zeros(n); ix = np.round(steps * SR / 256).astype(int); ok_ = ix < n
-            v = fuerza[:, k] * (parte[:, k] >= .3) if r == 'perc' else fuerza[:, k]   # la perc es el cajón de sastre: solo cuenta si el golpe es suyo
-            e[ix[ok_]] = v[ok_]; G[r] = e
-        kfz = fuerza[:, roles_b.index('kick')]
-        kick_fuerte = (parte[:, roles_b.index('kick')] > .5) & (kfz > np.percentile(kfz, 70))
     umbrales = None; bateria_de = 'plantillas'
     bm = bateria_modelo(y, len(G['kick']))   # ADTOF se entrenó con canciones completas: escucha la mezcla
     if bm:
         G.update(bm[0]); umbrales = bm[1]; bateria_de = 'ADTOF'
-    hop_t = lambda e: np.arange(len(e)) * 256 / SR
     # control final: el kick y el clap tienen que caer sobre los pasos, no entre dos. Si la grilla quedó corrida, se mueve.
+    DIAG = {'pulso': pulso_de, 'bateria': bateria_de, 'separacion': metodo, 'grilla_corrida': 0.0, 'fase_beat_this': fase_modelo}
     try:
         E = sum(G[r] / (G[r].max() + 1e-9) for r in ('kick', 'clap') if r in G and G[r].max() > 0)
         if not isinstance(E, int):
@@ -620,12 +610,26 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
             if sel.sum() >= 16:
                 o_ = np.argsort(dv[sel]); cw = np.cumsum(fu[sel][o_] ** 2); corr = float(dv[sel][o_][np.searchsorted(cw, cw[-1] / 2)])
                 if os.environ.get('TRADUCTOR_DEBUG'): print('[debug] grilla corrida', round(corr, 2), 'de paso', flush=True)
-                if abs(corr) > .15:
+                DIAG['grilla_corrida'] = round(corr, 3)
+                if abs(corr) > .08:   # 0,08 de paso ≈ 10 ms: más que eso ya cambia qué paso detecta cada papel
                     bts = np.asarray(bts) + corr * st0
                     while len(bts) > 8 and bts[0] < 0: bts = bts[4:]   # de a un compás: no cambia en qué pulso cae el tiempo 1
                     steps = grilla(bts)
     except Exception:
         pass
+    plant = catalogo().get('plantillas'); kick_fuerte = None
+    if plant and not bm:   # mejor: en cada paso de la grilla, qué papel acaba de entrar (plantillas de los sonidos del Lienzo)
+        import timbre
+        roles_b, fuerza = timbre.golpes_por_papel(B, steps, plant)
+        n = len(G['kick'])
+        parte = fuerza / (fuerza.sum(1, keepdims=True) + 1e-9)
+        for k, r in enumerate(roles_b):
+            e = np.zeros(n); ix = np.round(steps * SR / 256).astype(int); ok_ = ix < n
+            v = fuerza[:, k] * (parte[:, k] >= .3) if r == 'perc' else fuerza[:, k]   # la perc es el cajón de sastre: solo cuenta si el golpe es suyo
+            e[ix[ok_]] = v[ok_]; G[r] = e
+        kfz = fuerza[:, roles_b.index('kick')]
+        kick_fuerte = (parte[:, roles_b.index('kick')] > .5) & (kfz > np.percentile(kfz, 70))
+    hop_t = lambda e: np.arange(len(e)) * 256 / SR
     # fase del compás: el clap/caja en los tiempos 2 y 4
     def en(e, t):
         i = int(round(t * SR / 256)); return e[i] if 0 <= i < len(e) else 0
@@ -640,6 +644,7 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
             fase = max([(fase_modelo + 1) % 4, (fase_modelo + 3) % 4], key=kick1); fase_de = 'beat_this corregido por el clap'
         else:
             fase = fase_modelo
+    DIAG.update(fase=fase, clap_2y4=round(float(contra(fase) / (total_clap + 1e-9)), 2))
     if os.environ.get('TRADUCTOR_DEBUG'): print('[debug] fase', fase, 'beat_this', fase_modelo, 'clap 2y4 vs 1y3', round(contra(fase), 2), 'de', round(total_clap, 2), flush=True)
 
     aviso('dividiendo en partes', 60)
@@ -901,6 +906,7 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
                 if not nt: nt = notas_pasos(steps, fase, segs, m['secs'], m['base'], notas=notas['bajo'])
             else:
                 nt = notas_pasos(steps, fase, segs, m['secs'], m['base'], notas=notas['resto'])
+            if os.environ.get("TRADUCTOR_DEBUG"): print("[debug] notas", kk, nt, flush=True)
             if rol == 'linea' and nt and len(set(nt.values())) == 1: nt = {}   # misma nota siempre: es el acorde o el tono del sonido, no una melodía
             if kk in muestras:
                 if nt and muestras[kk][1]: ref = ES.raiz_lienzo(muestras[kk][1], key_lienzo(pc))   # la tónica donde el Lienzo pone el recorte
@@ -918,7 +924,7 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
 
     # escucharse: tocar la traducción como el Lienzo, compararla con la original y ajustar el volumen de cada recorte
     aviso('escuchando la traducción y comparándola con la original', 93)
-    parecido_total = None
+    parecido_total = None; mezcla_t = None
     try:
         partes = {}
         for kk, (x, f0) in muestras.items():
@@ -926,7 +932,7 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
             secs = [i for i, e in enumerate(esc) if kk in e]
             partes[kk] = ES.tocar_figura(figs[kk], ES.nivel_lienzo(x), steps, fase, segs, secs, len(y), f0, key_lienzo(pc))
         if partes:
-            gan, parecido_total, _ = ES.ajustar(y, partes)
+            gan, parecido_total, mezcla_t = ES.ajustar(y, partes)
             gmax = max(gan.values()) if gan else 0
             if gmax > 0:
                 for kk, g in gan.items():   # el Lienzo: ganancia = vol^1.5 → vol = ganancia^(2/3)
@@ -958,6 +964,39 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
           'cancion': {'n': nombre.upper()[:20], 'g': SUELO_NOM[su], 'su': su, 'bpm': round(float(tempo), 1), 'key': key_lienzo(pc), 'maj': bool(mayor),
                       'f': figs, 'esc': [' '.join(dict.fromkeys(e)) for e in esc], 'nom': nom, 'len': lens},
           'instrumentos': nuevos}
+    # diagnóstico: lo que midió, para revisar con datos reales (el Lienzo lo ignora)
+    try:
+        st0 = float(np.median(np.diff(steps)))
+        DIAG.update(version='1.7', tempo=round(float(tempo), 2), duracion=round(dur, 1), tono=NOMBRES_ES[pc] + (' mayor' if mayor else ' menor'),
+                    parecido=parecido_total, compases=len(barras), paso_s=round(st0, 4))
+        dd = {}
+        for kk, m in meta.items():
+            if kk not in figs: continue
+            r = m['rol']; e = G.get(r)
+            if e is None or not m['secs']: continue
+            Ms, Ds = [], []
+            for i in m['secs']:
+                M_, D_ = matriz(e, steps, fase, segs[i][0], segs[i][1]); Ms.append(M_); Ds.append(D_)
+            M_ = np.concatenate(Ms); D_ = np.concatenate(Ds); h = M_ >= .35 * (M_.max() + 1e-9)
+            dd[kk] = {'rol': r, 'golpes_por_paso': [round(float(h[:, k].mean()), 2) for k in range(16)],
+                      'desvio_por_paso': [round(float(np.median(D_[h[:, k], k])), 2) if h[:, k].any() else None for k in range(16)],
+                      'pasos': figs[kk][7], 'sonido': elegidos.get(kk, {}).get('sonido', figs[kk][0])}
+        DIAG['instrumentos'] = dd
+        pq['diagnostico'] = DIAG
+    except Exception as e:
+        pq['diagnostico'] = {'error': str(e)}
+    # audio para escuchar la traducción al lado de la original (dentro del Traductor)
+    audio = None
+    try:
+        import tempfile, soundfile as sf
+        d_ = tempfile.mkdtemp(prefix='traductor_')
+        a22 = lambda x: librosa.resample(np.asarray(x, dtype=np.float32), orig_sr=SR, target_sr=22050)
+        o_ = a22(y); o_ = o_ / (np.max(np.abs(o_)) + 1e-9) * .9; sf.write(os.path.join(d_, 'orig.wav'), o_, 22050, subtype='PCM_16')
+        if mezcla_t is not None:
+            t_ = a22(mezcla_t); t_ = t_ / (np.max(np.abs(t_)) + 1e-9) * .9; sf.write(os.path.join(d_, 'trad.wav'), t_, 22050, subtype='PCM_16')
+            audio = {'dir': d_, 'suenan': [k for k in muestras if k in figs]}
+    except Exception:
+        audio = None
     resumen = {'nombre': nombre, 'duracion': round(dur, 1), 'tempo': tempo, 'suelo': SUELO_NOM[su], 'tempo_suelo': SUELOS[su][0],
                'swing': round(sw, 2), 'parecido': parecido_total, 'pulso': pulso_de, 'bateria': bateria_de, 'tono': NOMBRES_ES[pc] + (' mayor' if mayor else ' menor'), 'metodo': metodo,
                'escenas': [{'n': nom[i], 'compases': segs[i][1] - segs[i][0], 'largo': lens[i],
@@ -966,7 +1005,7 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
                'instrumentos': [{'k': k, 'tipo': f[0], 'nuevo': f[0] == 'tuvoz', 'pasos': f[7] if len(f) > 7 else '',
                                  'sonido': elegidos.get(k, {}).get('sonido', f[0]), 'parecido': elegidos.get(k, {}).get('parecido'),
                                  'escenas': sum(1 for e in esc if k in e), 'muestra': bool(elegidos.get(k, {}).get('muestra'))} for k, f in figs.items()],
-               'sonidos_nuevos': [n['n'] for n in nuevos]}
+               'sonidos_nuevos': [n['n'] for n in nuevos], 'audio': audio}
     return pq, resumen
 
 

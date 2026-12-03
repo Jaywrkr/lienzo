@@ -1,5 +1,6 @@
 # Cambios
 
+- **Traductor 1.7** · AUTOPRUEBA (botón abajo): arma una canción con respuesta conocida y la pasa por todo el Traductor con los modelos de tu compu; dice qué funciona (tempo, kick, clap, hats, bajo, golpes dobles, grilla). ESCUCHAR: después de traducir, la original y la traducción suenan en el mismo punto y cambias entre una y otra con un botón (o la tecla A). Cada paquete trae un diagnóstico con lo que midió. La batería del modelo se escucha antes de acomodar la grilla, y si el tempo propio sale a la mitad (62) se corrige.
 - **Traductor 1.6.5** · La grilla quedaba corrida medio paso: cada golpe caía entre dos pasos y salía doble (kick en 0 y 3, 4 y 7…) con corrimientos raros. Era un signo al revés al afinar el arranque; además ahora se revisa al final que el kick y el clap caigan sobre los pasos y, si no, se mueve la grilla.
 - **v122 + Traductor 1.6.4** · Cada canción puede tener su propio tempo: una canción traducida suena a su tempo real (ej. 127) y no al de su género (garage = 132). Si le cambias el suelo a mano, vuelve al tempo del suelo.
 - **Traductor 1.6.3** · Tempo exacto: el detector de compás daba 130,5 en un track de 132 y la grilla se iba corriendo hasta perder un compás al final (todo quedaba fuera de lugar). Ahora el tempo y el arranque se afinan con los golpes reales de toda la canción (al 0,01 BPM).
