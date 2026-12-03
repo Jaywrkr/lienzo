@@ -103,8 +103,8 @@ def raiz_lienzo(f0, key):
 
 
 def para_lienzo(x):
-    """44100 → 22050 (formato de MIS SONIDOS)"""
-    return librosa.resample(np.asarray(x, dtype=np.float32), orig_sr=SR, target_sr=SRH)
+    """recortes del track a 44.1 kHz, tal cual (el Lienzo v123 los lee con r: 44100)"""
+    return np.asarray(x, dtype=np.float32)
 
 
 # ---------------- tocar la traducción como el Lienzo ----------------
@@ -171,3 +171,30 @@ def parecido(a, b):
     A = A - A.mean(1, keepdims=True); B = B - B.mean(1, keepdims=True)
     c = float((A * B).sum() / (np.sqrt((A * A).sum() * (B * B).sum()) + 1e-9))
     return round(max(0., c) * 100)
+
+
+def ajustar_familias(original, pistas, partes, familia, bandas=None):
+    """cada grupo de recortes se iguala a su propia pista separada (las pistas juntas son la canción):
+    así el bajo pesa lo que pesa el bajo en el track, el kick lo que pesa la batería, etc."""
+    from scipy.optimize import nnls
+    gan = {}
+    for fam, pista in pistas.items():
+        ks = [k for k in partes if familia.get(k) == fam and np.any(partes[k])]
+        if not ks: continue
+        O = _mel(pista); P = {k: _mel(partes[k]) for k in ks}
+        n = min(O.shape[1], *(p.shape[1] for p in P.values()))
+        if fam == 'bateria' and bandas:   # cada golpe en su zona (kick graves, clap medios, hats agudos), solo donde suena
+            fm = librosa.mel_frequencies(n_mels=64, fmax=16000)
+            for k in ks:
+                lo, hi = bandas.get(k, (20, 16000)); m_ = (fm >= lo) & (fm < hi)
+                a_ = np.sqrt(P[k][m_, :n]); o_ = np.sqrt(O[m_, :n]); act = a_.sum(0) > .1 * a_.sum(0).max()
+                if act.sum() < 4: continue
+                g, _ = nnls(a_[:, act].ravel()[:, None], o_[:, act].ravel()); gan[k] = float(g[0])
+            continue
+        A = np.stack([np.sqrt(P[k][:, :n]).ravel() for k in ks], 1); b = np.sqrt(O[:, :n]).ravel()
+        sel = np.arange(0, len(b), max(1, len(b) // 200000))
+        g, _ = nnls(A[sel], b[sel])
+        for i, k in enumerate(ks): gan[k] = float(g[i])
+    if not gan: return {}, None, None
+    mezcla = sum(partes[k] * gan[k] for k in gan)
+    return gan, parecido(original, mezcla), mezcla
