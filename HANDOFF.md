@@ -60,6 +60,13 @@
 - `texturas`: 1 o 2 grupos de escenas por la pista de música; el segundo grupo lleva figuras `lm`..`lm4`.
 - `secciones` usa también graves medios y brillo de la pista de música.
 
+## v128 (4 dic 2026) · Biblioteca única
+- Panel `#masg`: buscador `#busca` → pestañas `.bt3` (lienzo/mios/canciones, guardada en localStorage `lienzo-bib`) → `#bres` (resultados de búsqueda en MÍOS y CANCIONES) · `#snd` (MÍOS) · `#banco2` (CANCIONES) · `#biblz` (fábrica: recientes, familias, grilla). `bibTab(k)` muestra uno; con texto en el buscador se ven `#bres` + la grilla filtrada.
+- Una sola fila `bancoFila(s, conO)`: ▶ · nombre (arrastrable, `data-smp`) · ☆ (`s.fav`, se guarda con `smpGuarda`) · + LIENZO · ×. `paintSnd` pinta MÍOS y llama `paintBanco` (filtros TODO/GOLPES/COMPASES/★, grupos por canción, QUITAR ESTA CANCIÓN deja lo que usa una figura).
+- Importar: `pqElegir(null)` → `pqArchivo(f, null)` → `pqPregunta(o)` (#pqask: SOLO SONIDOS / SONIDOS + CANCIÓN / CANCELAR). `pqElegir(true)` y `window.__pqSolo` siguen trayendo solo sonidos sin preguntar. El botón del menú NUEVA CANCIÓN y soltar un .json usan la misma pregunta.
+- Celular: `.app:not(.est) #masg{max-height:100%}` para que la lista se desplace dentro del escenario.
+- Prueba: `pruebas/biblioteca128.py` (reemplaza banco127). Los sonidos viven en localStorage/IndexedDB del navegador: no se sincronizan entre dispositivos.
+
 ## v127 + Traductor 1.13 (4 dic 2026) · BANCO 2
 - Lienzo: cada sonido de MIS SONIDOS que vino de un paquete guarda `o` (canción), `k` ('golpe'|'compas') y `rol`. `paintSnd` deja arriba las grabaciones y arma `#banco2` (paintBanco): filtro TODO/GOLPES/COMPASES, un grupo por canción (cerrado salvo el recién traído), filas ▶ (escucha sola, compás en loop, directo a destination) · nombre · + LIENZO · ×. `pqImportar(o, solo)`: con `solo` solo instala sonidos. Un compás sube como figura que suena una vez por compás (`ed` fila 0 paso 0, fr 1). Prueba `pruebas/banco127.py`.
 - Traductor: `BANCO_X` junta los recortes que la canción no usa (KICK ENTERO antes del corte a 150 Hz, notas de bajo, línea, recortes con constancia ≥ .35) y viajan en `instrumentos`; `etiquetar()` pone `o`, `k`, `rol` y nombres cortos sin la canción.
