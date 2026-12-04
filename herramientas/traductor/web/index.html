@@ -39,6 +39,11 @@
   .tira div { position:relative; background:#1c1c1a; min-width:24px; display:flex; flex-direction:column; justify-content:flex-end; }
   .tira div i { display:block; background:var(--tx); opacity:.85; }
   .tira div span { position:absolute; top:-18px; left:0; font-size:10px; color:var(--mu); white-space:nowrap; overflow:hidden; max-width:100%; }
+  .mapa { display:grid; gap:3px; }
+  .mapa .fm { display:flex; gap:3px; align-items:stretch; }
+  .mapa .fm b { width:78px; flex:none; font-weight:400; font-size:10px; color:var(--mu); display:flex; align-items:center; letter-spacing:.06em; }
+  .mapa .fm i { position:relative; height:22px; font-style:normal; font-size:10px; display:flex; align-items:center; justify-content:center; color:#0b0b0a; min-width:24px; }
+  .mapa .fm i.no { background:#161614; color:var(--mu); }
   .chips { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:6px; }
   .chips span { border:1px solid var(--ln); padding:8px 10px; display:flex; flex-direction:column; gap:4px; }
   .chips span em { font-style:normal; color:var(--mu); font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -93,6 +98,7 @@
   <section class="res" id="res">
     <div class="datos" id="datos"></div>
     <div><h2>ESCENAS</h2><div class="tira" id="tira"></div></div>
+    <div><h2>QUÉ TAN CERCA · CADA PARTE CONTRA SU PISTA, ESCENA POR ESCENA</h2><div class="mapa" id="mapa"></div></div>
     <div><h2>INSTRUMENTOS · RECORTE DEL TRACK O SONIDO DEL LIENZO</h2><div class="chips" id="chips"></div><p class="nota" id="nuevos"></p></div>
     <div id="escuchar"><h2 id="esch">ESCUCHAR · LA ORIGINAL Y LA TRADUCCIÓN EN EL MISMO PUNTO</h2>
       <div class="ab"><button class="play" id="abplay">PLAY</button><button id="aborig" class="on">ORIGINAL</button><button id="abtrad">TRADUCCIÓN</button></div>
@@ -109,7 +115,7 @@
 const $ = (id) => document.getElementById(id);
 let elegido = null, tid = null, ocupado = false;
 const NOMBRE = { ktechno: 'KICK', khouse: 'KICK', palmada: 'CLAP', tr909: 'HATS', rimshot: 'PERC', tuvoz: 'SONIDO NUEVO', voz: 'VOZ', pad: 'PAD', drone: 'DRONE', riser: 'SUBIDA', impacto: 'IMPACTO' };
-const ROL = { k: 'KICK', cl: 'CLAP', ch: 'HATS', pc: 'PERC', b: 'BAJO', ln: 'LÍNEA', lm: 'GROOVE', bt: 'BATERÍA', bu: 'BATERÍA B', vz: 'VOZ', pd: 'PAD', dr: 'DRONE', rs: 'SUBIDA', im: 'IMPACTO' };
+const ROL = { k: 'KICK', cl: 'CLAP', ch: 'HATS', pc: 'PERC', b: 'BAJO', ln: 'MÚSICA', lm: 'GROOVE', bt: 'BATERÍA', bu: 'BATERÍA B', vz: 'VOZ', pd: 'PAD', dr: 'DRONE', rs: 'SUBIDA', im: 'IMPACTO' };
 
 fetch('/salud').then((r) => r.json()).then((s) => {
   $('estado').innerHTML = 'SEPARAR INSTRUMENTOS: ' + (s.demucs ? '<b>DEMUCS</b>' : '<b class="no">FILTROS (instala Demucs para más precisión)</b>') +
@@ -169,11 +175,24 @@ function mostrar(s) {
     d.innerHTML = '<span></span><i></i>'; d.querySelector('span').textContent = e.n;
     d.querySelector('i').style.height = Math.max(6, e.energia * 80) + 'px'; $('tira').append(d);
   }
+  // mapa de error: una fila por parte, una celda por escena (mismo ancho que la tira de escenas)
+  $('mapa').innerHTML = '';
+  const FAM = [['bateria', 'BATERÍA'], ['bajo', 'BAJO'], ['resto', 'MÚSICA'], ['voz', 'VOZ']];
+  if (s.mapa) for (const [k, n] of FAM) { const fila = s.mapa[k]; if (!fila) continue; const r = document.createElement('div'); r.className = 'fm'; r.innerHTML = '<b></b>'; r.querySelector('b').textContent = n;
+    fila.forEach((v, j) => { const c = document.createElement('i'), e = s.escenas[j] || {}; c.style.flexGrow = e.compases || 1; c.style.flexBasis = '0';
+      if (v === null) { c.className = 'no'; c.textContent = '·'; c.title = e.n + ': aquí no suena'; } else { const h = Math.max(0, Math.min(1, (v - 40) / 50)); c.style.background = 'hsl(' + Math.round(8 + h * 110) + ',62%,' + Math.round(48 + h * 6) + '%)'; c.textContent = v; c.title = e.n + ' · ' + n + ': ' + v + '% parecido a su pista'; }
+      r.append(c); }); $('mapa').append(r); }
+  // instrumentos: uno por parte (las vueltas y transiciones de una parte van juntas)
+  const GR = { kick: 'KICK', bajo: 'BAJO', arriba: 'BATERÍA', linea: 'MÚSICA', voz: 'VOZ', clap: 'CLAP', hats: 'HATS', perc: 'PERC' };
+  const grupos = []; const gi = {};
+  for (const i of s.instrumentos) { const g = GR[i.rol] ? i.rol : i.k; if (!(g in gi)) { gi[g] = grupos.length; grupos.push({ g, lista: [] }); } grupos[gi[g]].lista.push(i); }
+  const instr = grupos.map(({ g, lista }) => { if (lista.length === 1) return lista[0]; const i0 = lista[0], son = new Set(lista.map((q) => q.pasos)), tr = lista.filter((q) => /^transición/.test(q.sonido || '')).length;
+    return Object.assign({}, i0, { k: i0.k, n: GR[g], sonido: lista.length + ' figuras' + (tr ? ' · ' + tr + ' transiciones' : '') + ' · ' + (i0.sonido || ''), escenas: Math.max(...lista.map((q) => q.escenas)) }); });
   $('chips').innerHTML = '';
-  for (const i of s.instrumentos) {
+  for (const i of instr) {
     const c = document.createElement('span'); const base = i.k.replace(/[2-4]$/, '');
     c.innerHTML = '<strong></strong><em></em><i><b></b></i>';
-    c.querySelector('strong').textContent = (ROL[base] || NOMBRE[i.tipo] || i.tipo.toUpperCase()) + (i.k.endsWith('2') ? ' B' : i.k.endsWith('3') ? ' C' : i.k.endsWith('4') ? ' D' : '') + (i.parecido != null ? ' · ' + i.parecido + '%' : '');
+    c.querySelector('strong').textContent = (i.n || ((ROL[base] || NOMBRE[i.tipo] || i.tipo.toUpperCase()) + (i.k.endsWith('2') ? ' B' : i.k.endsWith('3') ? ' C' : i.k.endsWith('4') ? ' D' : ''))) + (i.parecido != null ? ' · ' + i.parecido + '%' : '');
     c.querySelector('em').textContent = (i.sonido || i.tipo).toUpperCase();
     c.querySelector('b').style.width = (i.parecido != null ? i.parecido : 0) + '%';
     if (i.nuevo) c.className = 'nuevo'; c.title = (i.muestra ? 'recortado del track: ' : 'sonido del lienzo: ') + (i.sonido || i.tipo) + (i.muestra ? ' · limpio ' : ' · parecido al track ') + (i.parecido != null ? i.parecido + '%' : '—') + ' · pasos ' + i.pasos + ' · en ' + i.escenas + ' escenas'; $('chips').append(c);
@@ -191,7 +210,7 @@ async function prepararAB(suenan) {
   abParar(); abPos = 0; abListo = false; BUF = {}; $('abpos').style.width = '0%';
   if (!suenan) { $('escuchar').style.display = 'none'; return; }
   $('escuchar').style.display = 'block';
-  $('esch').textContent = 'ESCUCHAR · LA TRADUCCIÓN SUENA CON ' + suenan.map((k) => ROL[k.replace(/[2-4]$/, '')] || k.toUpperCase()).join(', ') + ' (LO QUE NO SALE DEL TRACK SOLO SUENA EN EL LIENZO)';
+  $('esch').textContent = 'ESCUCHAR · LA TRADUCCIÓN SUENA CON ' + [...new Set(suenan.map((k) => ROL[k.replace(/[0-9a-f]+$/, '')] || ROL[k.replace(/[2-4]$/, '')] || k.toUpperCase()))].join(', ') + ' (LO QUE NO SALE DEL TRACK SOLO SUENA EN EL LIENZO)';
   ab(false); abEstado('CARGANDO…'); const yo = tid;
   try {
     AC = AC || new (window.AudioContext || window.webkitAudioContext)();

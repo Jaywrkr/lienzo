@@ -123,11 +123,16 @@ def tocar_figura(fig, audio, steps, fase, segs, secs, n_total, f0=0, key=0, giro
     Con tono (f0>0) el Lienzo lo afina a su tónica (raiz_lienzo) y le suma la nota de cada paso."""
     y = np.zeros(n_total, dtype=np.float32); st = float(np.median(np.diff(steps)))
     base = (raiz_lienzo(f0, key) - (69 + 12 * np.log2(f0 / 440.))) if f0 else 0
-    filas = [_tokens(f) for f in str(fig[7]).split('|')]
+    pat = str(fig[7]); al = fin = 0
+    for pre, (a_, f_) in (('EF:', (1, 1)), ('EN:', (1, 2)), ('E:', (1, 0))):
+        if pat.startswith(pre): al, fin = a_, f_; pat = pat[len(pre):]; break
+    filas = [_tokens(f) for f in pat.split('|')]
     cache = {}
     for i in secs:
         for bar in range(segs[i][0], segs[i][1]):
-            fila = filas[(bar - giro) % len(filas)] if filas else []
+            ult = bar == segs[i][1] - 1
+            if (fin == 1 and not ult) or (fin == 2 and ult): continue
+            fila = filas[((bar - segs[i][0]) if al else (bar - giro)) % len(filas)] if filas else []
             for k, v, n, t in fila:
                 j = fase * 4 + bar * 16 + k
                 if j >= len(steps): continue
@@ -174,27 +179,21 @@ def parecido(a, b):
 
 
 def ajustar_familias(original, pistas, partes, familia, bandas=None):
-    """cada grupo de recortes se iguala a su propia pista separada (las pistas juntas son la canción):
-    así el bajo pesa lo que pesa el bajo en el track, el kick lo que pesa la batería, etc."""
-    from scipy.optimize import nnls
+    """cada recorte suena con la misma energía que su pista tiene donde él suena (en su zona de frecuencias):
+    así el bajo pesa lo que pesa el bajo en el track, el kick lo que pesa la batería abajo, etc.
+    (igualar energía y no 'mínimos cuadrados': lo otro achica todo lo que no coincide perfecto y la traducción queda baja)"""
     gan = {}
+    fm = librosa.mel_frequencies(n_mels=64, fmax=16000)
     for fam, pista in pistas.items():
         ks = [k for k in partes if familia.get(k) == fam and np.any(partes[k])]
         if not ks: continue
         O = _mel(pista); P = {k: _mel(partes[k]) for k in ks}
         n = min(O.shape[1], *(p.shape[1] for p in P.values()))
-        if fam == 'bateria' and bandas:   # cada golpe en su zona (kick graves, clap medios, hats agudos), solo donde suena
-            fm = librosa.mel_frequencies(n_mels=64, fmax=16000)
-            for k in ks:
-                lo, hi = bandas.get(k, (20, 16000)); m_ = (fm >= lo) & (fm < hi)
-                a_ = np.sqrt(P[k][m_, :n]); o_ = np.sqrt(O[m_, :n]); act = a_.sum(0) > .1 * a_.sum(0).max()
-                if act.sum() < 4: continue
-                g, _ = nnls(a_[:, act].ravel()[:, None], o_[:, act].ravel()); gan[k] = float(g[0])
-            continue
-        A = np.stack([np.sqrt(P[k][:, :n]).ravel() for k in ks], 1); b = np.sqrt(O[:, :n]).ravel()
-        sel = np.arange(0, len(b), max(1, len(b) // 200000))
-        g, _ = nnls(A[sel], b[sel])
-        for i, k in enumerate(ks): gan[k] = float(g[i])
+        for k in ks:
+            lo, hi = (bandas or {}).get(k, (20, 16000)) if fam == 'bateria' else (20, 16000)
+            m_ = (fm >= lo) & (fm < hi); pe = P[k][m_, :n].sum(0); act = pe > .02 * pe.max()
+            if act.sum() < 4: continue
+            gan[k] = float(np.clip(np.sqrt(O[m_, :n][:, act].sum() / (pe[act].sum() + 1e-12)), 0, 50))
     if not gan: return {}, None, None
     mezcla = sum(partes[k] * gan[k] for k in gan)
     return gan, parecido(original, mezcla), mezcla
