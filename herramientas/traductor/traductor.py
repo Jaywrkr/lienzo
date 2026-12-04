@@ -573,6 +573,68 @@ def texturas(pista, barras, segs, secs, corte=.85):
     return gr
 
 
+def vueltas_escenas(pista, steps, fase, segs, secs, tope=4, cupo=8, fin_ok=True):
+    """cada escena con sus propias vueltas (la canción evoluciona) y su compás final si es una transición.
+    Los compases que suenan igual en varias escenas comparten sonido (cupo = sonidos como máximo).
+    Devuelve {'sonidos': [compás], 'escenas': {i: {'P', 'filas': [sonido o None], 'fin': sonido o None}}, 'parecido'}"""
+    ts = np.asarray(steps)
+    def t_bar(b):
+        j = fase * 4 + b * 16
+        return float(ts[j]) if 0 <= j < len(ts) else None
+    bars = [b for i in secs for b in range(segs[i][0], segs[i][1]) if t_bar(b) is not None and t_bar(b + 1) is not None]
+    if len(bars) < 4: return None
+    x = np.asarray(pista, dtype=np.float32); hop = 512
+    M = np.log1p(200 * librosa.feature.melspectrogram(y=x, sr=SR, n_fft=2048, hop_length=hop, n_mels=40, fmax=8000))
+    tm = np.arange(M.shape[1]) * hop / SR; V = {}; En = {}
+    for b in bars:
+        a, z = t_bar(b), t_bar(b + 1)
+        cols = np.clip(np.searchsorted(tm, a + (z - a) * (np.arange(32) + .5) / 32), 0, M.shape[1] - 1)
+        v = M[:, cols].ravel(); V[b] = v - v.mean(); En[b] = rms(x[int(a * SR):int(z * SR)])
+    fuerte = np.percentile(list(En.values()), 90) + 1e-9
+    act = {b for b in bars if En[b] > .05 * fuerte}
+    for i in secs:   # dentro de cada escena: lo que suena para esa escena (un intro suave también cuenta)
+        eb = [En[b] for b in range(*segs[i]) if b in En]
+        if eb: act -= {b for b in range(*segs[i]) if b in En and En[b] < .25 * max(eb)}
+    sim = lambda a, b: float(V[a] @ V[b] / (np.linalg.norm(V[a]) * np.linalg.norm(V[b]) + 1e-9))
+    pedidos = []   # (escena, fila o 'fin', compás medoide, cuánto pesa)
+    plan = {}; sims = []
+    for i in secs:
+        a0, a1 = segs[i]; bs = [b for b in range(a0, a1) if b in V]
+        if not bs: continue
+        tiene_fin = fin_ok and a1 - a0 >= 4 and (a1 - 1) in act and i != secs[-1]
+        cuerpo = [b for b in bs if not (tiene_fin and b == a1 - 1)]
+        sP = {}
+        for P in (1, 2, 4, 8):
+            if P > tope or P > len(cuerpo) // 2: continue
+            q = [sim(b, b + P) for b in cuerpo if b + P in V and b + P in cuerpo and b in act and b + P in act]
+            sP[P] = float(np.mean(q)) if len(q) >= 2 else -1
+        top = max(sP.values()); P = min(p_ for p_ in sP if sP[p_] >= top - .05) if top > -1 else 1
+        if top > -1: sims.append(top)
+        filas = []
+        for r in range(P):
+            cand = [b for b in cuerpo if (b - a0) % P == r and b in act]
+            if not cand: filas.append(None); continue
+            med = max(cand, key=lambda b: np.mean([sim(b, o) for o in cand if o != b] or [0]))
+            filas.append(len(pedidos)); pedidos.append((i, r, med, len(cand)))
+        fin = None
+        if tiene_fin:
+            ref = filas[(a1 - 1 - a0) % P]
+            if ref is None or sim(a1 - 1, pedidos[ref][2]) < .8:
+                fin = len(pedidos); pedidos.append((i, 'fin', a1 - 1, 1))
+        plan[i] = {'P': P, 'filas': filas, 'fin': fin}
+    if not pedidos: return None
+    # sonidos: primero los compases que más suenan; uno que se parece a otro ya elegido (≥ .9) usa ese
+    sonidos = []; asigna = {}
+    for q in sorted(range(len(pedidos)), key=lambda q: -pedidos[q][3]):
+        b = pedidos[q][2]; best = max(range(len(sonidos)), key=lambda j: sim(b, sonidos[j]), default=None)
+        if best is not None and (sim(b, sonidos[best]) >= .9 or len(sonidos) >= cupo): asigna[q] = best
+        else: asigna[q] = len(sonidos); sonidos.append(b)
+    for i, pl in plan.items():
+        pl['filas'] = [None if f_ is None else asigna[f_] for f_ in pl['filas']]
+        pl['fin'] = None if pl['fin'] is None else asigna[pl['fin']]
+    return {'sonidos': sonidos, 'escenas': plan, 'parecido': round(float(np.mean(sims)) if sims else 0, 2), 't': (lambda b: (t_bar(b), t_bar(b + 1)))}
+
+
 def notas_pasos(steps, fase, segs, secs, base, notas=None, curva=None):
     """nota (midi) de cada paso: la que más se repite en ese paso a lo largo de los compases"""
     st_ = np.median(np.diff(steps)); por = {k: [] for k in base}
@@ -1116,43 +1178,37 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
         if os.environ.get('TRADUCTOR_DEBUG'): import traceback; traceback.print_exc()
     # melodía/acordes y voz: si la pista va en vueltas, cada vuelta es un compás real del track, entero (suena tal cual)
     con_bucles = set()
-    trabajos = []
     CRUCE = 150   # Hz: debajo, el kick golpe a golpe; encima, la batería entera tal cual (hats, clap, percusión, con su swing)
     if metodo != 'filtros' and 'bateria' in pistas:
         pistas['bateria_arriba'] = sosfiltfilt(butter(4, CRUCE, 'highpass', fs=SR, output='sos'), pistas['bateria'])
         if 'bateria' in ESTEREO: ESTEREO['bateria_arriba'] = sosfiltfilt(butter(4, CRUCE, 'highpass', fs=SR, output='sos'), ESTEREO['bateria'], axis=-1)
         E['bateria_arriba'] = [rms(pistas['bateria_arriba'][int(barras[a] * SR):int((barras[b] if b < len(barras) else dur) * SR)]) for a, b in segs]
         total_energia['bateria_arriba'] = max(max(E['bateria_arriba']), 1e-9)
-    for clave, rol_, pista_, tope, nomb, px, py in (('bt', 'arriba', 'bateria_arriba', 2, 'BATERÍA', .62, .02), ('ln', 'linea', 'resto', 4, 'MELODÍA', -.3, -.48), ('vz', 'voz', 'voz', 2, 'VOZ', .5, -.68)):
-        if pista_ not in pistas: continue
-        if metodo == 'filtros' or rms(pistas[pista_]) < .025 * (rms(y) + 1e-9): continue
-        sa = [i for i in range(len(segs)) if E[pista_][i] >= .35 * total_energia[pista_]]
-        if not sa: continue
-        try: gs = texturas(pistas[pista_], barras, segs, sa) if pista_ in ('resto', 'bateria_arriba') else [sa]
-        except Exception: gs = [sa]
-        if os.environ.get('TRADUCTOR_DEBUG'): print('[debug] texturas', pista_, gs, flush=True)
-        for gi, g in enumerate(gs):   # la segunda textura (otra parte de la canción) lleva sus propios compases
-            trabajos.append((clave if gi == 0 else {'ln': 'lm', 'bt': 'bu'}.get(clave, clave + 'b'), rol_, pista_, tope, nomb if gi == 0 else {'ln': 'GROOVE', 'bt': 'BATERÍA B'}.get(clave, nomb + ' B'), px + .25 * gi, py + .2 * gi, g, gi == 0))
-    for clave, rol_, pista_, tope, nomb, px, py, secs_, borra in trabajos:
+    # (clave, rol, pista, vueltas de hasta, sonidos como máximo, nombre, x, y)
+    for clave, rol_, pista_, tope, cupo, nomb, px, py in (('bt', 'arriba', 'bateria_arriba', 2, 7, 'BATERÍA', .62, .02), ('ln', 'linea', 'resto', 4, 16, 'MÚSICA', -.3, -.48), ('vz', 'voz', 'voz', 4, 12, 'VOZ', .5, -.68)):
         try:
-            ks = [k for k in (clave, clave + '2') if k in meta and k in figs] if borra else []
-            bu = bucles(pistas[pista_], steps, fase, segs, secs_, tope, giro0)
-            if os.environ.get('TRADUCTOR_DEBUG'): print('[debug] vueltas', pista_, bu and {q: bu[q] for q in ('P', 'giro', 'grupos', 'parecido')}, flush=True)
-            if not bu: continue
-            hechas = []
-            for filas_, bar in bu['grupos']:
-                a, z = bu['t'](bar); a0 = int(max(0, a - .004) * SR); a1 = a0 + int(min(z - a + .016, 2.95) * SR); x = np.array(pistas[pista_][a0:a1], dtype=np.float32)
-                if len(x) < .3 * SR or rms(x) < 1e-4: continue
+            if pista_ not in pistas or metodo == 'filtros' or rms(pistas[pista_]) < .025 * (rms(y) + 1e-9): continue
+            secs_ = [i for i in range(len(segs)) if E[pista_][i] >= .2 * total_energia[pista_]]
+            if not secs_: continue
+            ve = vueltas_escenas(pistas[pista_], steps, fase, segs, secs_, tope, cupo)
+            if os.environ.get('TRADUCTOR_DEBUG'): print('[debug] vueltas por escena', pista_, ve and (len(ve['sonidos']), {i: (p_['P'], p_['filas'], p_['fin']) for i, p_ in ve['escenas'].items()}), flush=True)
+            if not ve: continue
+            # sonidos (un compás real cada uno, en estéreo si se puede)
+            sids = []
+            for qi, bar in enumerate(ve['sonidos']):
+                a, z = ve['t'](bar); a0 = int(max(0, a - .004) * SR); a1 = a0 + int(min(z - a + .016, 2.95) * SR); x = np.array(pistas[pista_][a0:a1], dtype=np.float32)
                 n_ = len(x); q_ = np.arange(n_); fade = np.minimum(1, np.minimum(q_ / (.006 * SR), (n_ - q_) / (.014 * SR))); x = x * fade
                 xs = np.array(ESTEREO[pista_][:, a0:a1], dtype=np.float32) * fade if pista_ in ESTEREO and ESTEREO[pista_].shape[1] >= a1 else None
                 pk = (np.max(np.abs(xs)) if xs is not None else np.max(np.abs(x))) + 1e-9
                 x = x / pk * .9; xs = xs / pk * .9 if xs is not None else None
-                hechas.append((x, '|'.join('0/1' if r in filas_ else '' for r in range(bu['P'])) if bu['P'] > 1 else '0/1', xs))
-            if not hechas: continue
-            vol_ = figs[ks[0]][4] if ks else .5
+                sid = 's' + base + clave + str(qi)
+                nv = {'id': sid, 'n': (nomb + ' ' + str(qi + 1) + ' ' + nombre.upper())[:20], 'b': enc(ES.para_lienzo(x)), 'c': 1, 'r': 44100, 'f0': 0}
+                if xs is not None: nv.update(b=enc2(xs[0], xs[1]), s=2)
+                sids.append((sid, nv, x))
+            ks = [k for k in figs if meta.get(k, {}).get('rol') == rol_ or (rol_ == 'arriba' and meta.get(k, {}).get('rol') in ('clap', 'hats', 'perc'))]
+            vol_ = figs[ks[0]][4] if (ks and rol_ != 'arriba') else .5
             if rol_ == 'arriba':   # la batería entera reemplaza al clap, los hats y la percusión golpe a golpe; el kick queda solo con su cuerpo
-                ks = [k for k in figs if meta.get(k, {}).get('rol') in ('clap', 'hats', 'perc')]
-                DIAG['pasos_detectados'] = {meta[k]['rol']: figs[k][7] for k in ks}
+                DIAG['pasos_detectados'] = {meta[k]['rol']: figs[k][7] for k in ks if k in meta}
                 if 'k' in muestras and len(figs.get('k', [])) > 10:
                     xk = sosfiltfilt(butter(4, CRUCE, 'lowpass', fs=SR, output='sos'), muestras['k'][0]); xk = xk / (np.max(np.abs(xk)) + 1e-9) * .9
                     muestras['k'][0] = xk
@@ -1160,18 +1216,26 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
                         if n_['id'] == figs['k'][10]: n_['b'] = enc(ES.para_lienzo(xk))
             for k in ks:
                 figs.pop(k, None); meta.pop(k, None); muestras.pop(k, None); elegidos.pop(k, None); esc = [[q for q in e if q != k] for e in esc]
-            viejos = {'s' + base + clave + q for q in ('', '2', '3', '4')} | ({'s' + base + 'l', 's' + base + 'l2'} if clave == 'ln' else set())
-            nuevos = [n for n in nuevos if n['id'] not in viejos]
-            for qi, (x, patron, xs) in enumerate(hechas):
-                kk = clave + ('' if qi == 0 else str(qi + 1)); sid = 's' + base + kk
-                nv = {'id': sid, 'n': (nomb + ('' if qi == 0 else str(qi + 1)) + ' ' + nombre.upper())[:20], 'b': enc(ES.para_lienzo(x)), 'c': 1, 'r': 44100, 'f0': 0}
-                if xs is not None: nv.update(b=enc2(xs[0], xs[1]), s=2)
-                nuevos.append(nv)
-                figs[kk] = ['tuvoz', 0, 5, 0, vol_, round(px + .1 * qi, 2), round(py + .08 * qi, 2), patron, bu['P'], '', sid]
-                meta[kk] = {'rol': rol_, 'secs': secs_, 'base': [0], 'hecho': True, 'giro': bu['giro']}
-                muestras[kk] = [x, 0]; elegidos[kk] = {'sonido': 'compás entero del track', 'parecido': round(bu['parecido'] * 100), 'muestra': True}
-                for i in secs_: esc[i].append(kk)
+            pref = 's' + base + clave
+            nuevos = [n for n in nuevos if not (n['id'].startswith(pref) or (clave == 'ln' and n['id'].startswith('s' + base + 'l')))]
+            # figuras: una por (sonido, dibujo de vueltas, transición); la misma combinación en varias escenas es la misma figura
+            combos = {}; usados = set()
+            for i, pl in sorted(ve['escenas'].items()):
+                P = pl['P']; pre = 'EN:' if pl['fin'] is not None else 'E:'
+                for sn in sorted({f_ for f_ in pl['filas'] if f_ is not None}):
+                    pat = pre + '|'.join('0/1' if f_ == sn else '' for f_ in pl['filas']) if P > 1 else pre + '0/1'
+                    combos.setdefault((sn, pat, P), []).append(i)
+                if pl['fin'] is not None: combos.setdefault((pl['fin'], 'EF:0/1', 1), []).append(i)
+            orden = sorted(combos.items(), key=lambda kv: (kv[0][1].startswith('EF'), -len(kv[1]), kv[0][0]))
+            for ci, ((sn, pat, P), escs) in enumerate(orden):
+                kk = clave + format(ci, 'x'); sid, nv, x = sids[sn]
+                if sid not in usados: usados.add(sid); nuevos.append(nv)
+                figs[kk] = ['tuvoz', 0, 5, 0, vol_, round(px + .06 * (ci % 6), 2), round(py + .06 * (ci // 6), 2), pat, P, '', sid]
+                meta[kk] = {'rol': rol_, 'secs': escs, 'base': [0], 'hecho': True, 'giro': 0}
+                muestras[kk] = [x, 0]; elegidos[kk] = {'sonido': 'transición del track' if pat.startswith('EF') else 'compás entero del track', 'parecido': round(ve['parecido'] * 100), 'muestra': True}
+                for i in escs: esc[i].append(kk)
             con_bucles.add(pista_)
+            DIAG.setdefault('vueltas', {})[pista_] = {'sonidos': len(sids), 'figuras': len(orden), 'transiciones': sum(1 for p_ in ve['escenas'].values() if p_['fin'] is not None)}
         except Exception:
             if os.environ.get('TRADUCTOR_DEBUG'): import traceback; traceback.print_exc()
     # voz: un pedazo de la frase más fuerte, una vez por compás donde canta
@@ -1241,6 +1305,18 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
         for kk, (x, f0) in muestras.items():
             if len(figs.get(kk, [])) > 10 and figs[kk][10] == n_['id'] and n_.get('c'): n_['f0'] = round(float(f0), 2)
 
+    # tope del Lienzo: 20 figuras por escena. Si una escena se pasa, salen primero las transiciones y lo que menos escenas ocupa
+    uso = collections.Counter(k for e in esc for k in e); quita = set()
+    prio = lambda k: (str(figs[k][7]).startswith('EF:'), meta.get(k, {}).get('rol') == 'voz', -uso[k])
+    for i, e in enumerate(esc):
+        e = list(dict.fromkeys(q for q in e if q in figs)); esc[i] = e
+        if len(e) > MAXF:
+            sobra = sorted(e, key=prio)[MAXF:]; esc[i] = [q for q in e if q not in sobra]
+    for kk in [k for k in figs if not any(k in e for e in esc)]:
+        figs.pop(kk, None); muestras.pop(kk, None)
+    for kk, m_ in meta.items():
+        if kk in figs: m_['secs'] = [i for i in m_['secs'] if kk in esc[i]] if m_.get('hecho') else m_['secs']
+
     # escucharse: tocar la traducción como el Lienzo, compararla con la original y ajustar el volumen de cada recorte
     aviso('escuchando la traducción y comparándola con la original', 93)
     parecido_total = None; mezcla_t = None
@@ -1256,13 +1332,22 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
                 gan, parecido_total, mezcla_t = ES.ajustar_familias(y, pistas, partes, fam_de, {k: {'kick': (25, 160), 'clap': (700, 5000), 'hats': (5000, 16000), 'perc': (250, 4000), 'arriba': (CRUCE, 16000)}.get(meta.get(k, {}).get('rol'), (20, 16000)) for k in partes})
             else:
                 gan, parecido_total, mezcla_t = ES.ajustar(y, partes)
-            if os.environ.get('TRADUCTOR_DEBUG'):
+            # mapa de error: cuánto se parece cada familia a su pista, escena por escena
+            if metodo != 'filtros':
                 fam = {'bateria': ('kick', 'clap', 'hats', 'perc', 'arriba'), 'bajo': ('bajo',), 'resto': ('linea',), 'voz': ('voz',)}
+                mapa = {}
                 for pf, roles in fam.items():
                     ks_ = [k for k in partes if meta.get(k, {}).get('rol') in roles and k in gan]
-                    if ks_:
-                        mz = sum(partes[k] * gan[k] for k in ks_)
-                        print('[debug] familia', pf, ks_, 'nivel traducción/pista', round(rms(mz) / (rms(pistas[pf]) + 1e-9), 2), 'parecido con su pista', ES.parecido(pistas[pf], mz), {k: round(gan[k], 2) for k in ks_}, flush=True)
+                    fila_ = []
+                    mz = sum(partes[k] * gan[k] for k in ks_) if ks_ else np.zeros_like(y)
+                    for i in range(len(segs)):
+                        a_ = int(barras[segs[i][0]] * SR); b_ = int((barras[segs[i][1]] if segs[i][1] < len(barras) else dur) * SR)
+                        if rms(pistas[pf][a_:b_]) < .12 * (rms(pistas[pf]) + 1e-9): fila_.append(None); continue   # aquí casi no suena
+                        fila_.append(ES.parecido(pistas[pf][a_:b_], mz[a_:b_]) if np.any(mz[a_:b_]) else 0)
+                    mapa[pf] = fila_
+                    if os.environ.get('TRADUCTOR_DEBUG') and ks_:
+                        print('[debug] familia', pf, len(ks_), 'figuras · nivel', round(rms(mz) / (rms(pistas[pf]) + 1e-9), 2), '· parecido', ES.parecido(pistas[pf], mz), '· por escena', fila_, flush=True)
+                DIAG['mapa'] = mapa
             gmax = max(gan.values()) if gan else 0
             if gmax > 0:
                 for kk, g in gan.items():   # el Lienzo: ganancia = vol^1.5 → vol = ganancia^(2/3)
@@ -1271,8 +1356,7 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
     except Exception as e:
         aviso('no pude escuchar la traducción (' + type(e).__name__ + ')', 93)
 
-    # tope de 16 figuras por canción: se quedan las que más escenas ocupan
-    if len(figs) > MAXF:
+    if False:
         uso = collections.Counter(k for e in esc for k in e)
         quedan = set(sorted(figs, key=lambda k: -uso[k])[:MAXF])
         figs = {k: v for k, v in figs.items() if k in quedan}
@@ -1304,7 +1388,7 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
     # diagnóstico: lo que midió, para revisar con datos reales (el Lienzo lo ignora)
     try:
         st0 = float(np.median(np.diff(steps)))
-        DIAG.update(version='1.10', tempo=round(float(tempo), 2), duracion=round(dur, 1), tono=NOMBRES_ES[pc] + (' mayor' if mayor else ' menor'),
+        DIAG.update(version='1.11', tempo=round(float(tempo), 2), duracion=round(dur, 1), tono=NOMBRES_ES[pc] + (' mayor' if mayor else ' menor'),
                     parecido=parecido_total, compases=len(barras), paso_s=round(st0, 4))
         dd = {}
         for kk, m in meta.items():
@@ -1341,7 +1425,8 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
                             'figuras': len(set(esc[i]))} for i in range(len(segs))],
                'instrumentos': [{'k': k, 'tipo': f[0], 'nuevo': f[0] == 'tuvoz', 'pasos': f[7] if len(f) > 7 else '',
                                  'sonido': elegidos.get(k, {}).get('sonido', f[0]), 'parecido': elegidos.get(k, {}).get('parecido'),
-                                 'escenas': sum(1 for e in esc if k in e), 'muestra': bool(elegidos.get(k, {}).get('muestra'))} for k, f in figs.items()],
+                                 'escenas': sum(1 for e in esc if k in e), 'muestra': bool(elegidos.get(k, {}).get('muestra')), 'rol': meta.get(k, {}).get('rol', f[0])} for k, f in figs.items()],
+               'mapa': DIAG.get('mapa'),
                'sonidos_nuevos': [n['n'] for n in nuevos], 'audio': audio}
     return pq, resumen
 

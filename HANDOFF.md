@@ -60,6 +60,12 @@
 - `texturas`: 1 o 2 grupos de escenas por la pista de música; el segundo grupo lleva figuras `lm`..`lm4`.
 - `secciones` usa también graves medios y brillo de la pista de música.
 
+## v125 + Traductor 1.11 (4 dic 2026)
+- Lienzo: patrones con prefijo `E:` (filas desde el inicio de la escena), `EF:` (solo el último compás de la escena) y `EN:` (todos menos el último). Figuras crudo (recortes del track): sin fusión/cables/tejido/reglas con vecinas, sin highpass 150 Hz (10 Hz), sin reverb de borde, sin fantasma/humano/swing; no cuentan para `mg`. `__mb.track(on)` empuja 2.2/KS al limitador. `window.__lienzo.grabaPCM(on)` graba la salida (pruebas). MAXS 800.
+- Traductor: `vueltas_escenas` (compases por escena, P 1/2/4/8, compás de transición, sonidos compartidos), tope MAXF por escena, `ajustar_familias` por energía, `DIAG['mapa']` (familia × escena) y la sección QUÉ TAN CERCA en la web.
+- Medido grabando el Lienzo real (This Could Be): parecido por escena 41–75, promedio 60 (antes del arreglo de vecinas y highpass: 4). Graves −3…−5 dB, agudos −3…−10 dB vs el mp3 masterizado (parte de los agudos es que las pistas de prueba están a 22 kHz).
+- Paquete ~14 MB, 35 sonidos; todo va a RAM. Pendiente: separar kick/clap/hats, probar otras canciones, carga perezosa de sonidos, tempo con decimales.
+
 ## v124 + Traductor 1.10 (3 dic 2026)
 - Estéreo: sonido con `s: 2` = int16 intercalado L R (a 44.1 kHz). `vozDec2`, `SMPR[id]`, `setMic(a, f0, crudo, der)` → `MICR` en el motor. Tope de importación 1.2 M caracteres.
 - Máster: con ≥3 recortes del track sonando, `__mb.hi(.4)` y `__mb.fin(1.25)` (`window.__mbModo = 'track'`); si no, los de siempre (1.6 / .6).
