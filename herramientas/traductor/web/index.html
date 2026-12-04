@@ -51,6 +51,19 @@
   .estado { color:var(--mu); font-size:11px; letter-spacing:.1em; }
   .estado b { font-weight:400; color:var(--ok); }
   .estado b.no { color:var(--ac); }
+  .ab { display:flex; gap:0; align-items:stretch; }
+  .ab button { flex:1; border-color:var(--ln); color:var(--mu); }
+  .ab button.on { border-color:var(--tx); color:var(--tx); }
+  .ab button.play { flex:0 0 84px; color:var(--tx); border-color:var(--tx); }
+  .linea { height:2px; background:var(--ln); margin-top:8px; position:relative; cursor:pointer; }
+  .linea i { position:absolute; inset:0 auto 0 0; width:0; background:var(--tx); }
+  .prueba { display:none; flex-direction:column; gap:6px; }
+  .prueba #pruebal > div { display:flex; gap:10px; border-bottom:1px solid var(--ln); padding:8px 0; }
+  .prueba #pruebal b { font-weight:400; width:18px; flex:none; }
+  .prueba #pruebal b.si { color:var(--ok); } .prueba #pruebal b.no { color:var(--ac); }
+  .prueba #pruebal span { flex:none; width:150px; } .prueba #pruebal em { font-style:normal; color:var(--mu); margin-left:auto; text-align:right; }
+  .pie { display:flex; justify-content:space-between; gap:16px; align-items:center; }
+  .pie button { padding:8px 12px; font-size:11px; border-color:var(--ln); color:var(--mu); }
   ::-webkit-scrollbar { width:4px; } ::-webkit-scrollbar-thumb { background:var(--ln); }
   @media (max-width:560px) { main { padding:32px 20px; } .datos { grid-template-columns:repeat(2,1fr); } }
 </style>
@@ -81,17 +94,22 @@
     <div class="datos" id="datos"></div>
     <div><h2>ESCENAS</h2><div class="tira" id="tira"></div></div>
     <div><h2>INSTRUMENTOS · RECORTE DEL TRACK O SONIDO DEL LIENZO</h2><div class="chips" id="chips"></div><p class="nota" id="nuevos"></p></div>
+    <div id="escuchar"><h2 id="esch">ESCUCHAR · LA ORIGINAL Y LA TRADUCCIÓN EN EL MISMO PUNTO</h2>
+      <div class="ab"><button class="play" id="abplay">PLAY</button><button id="aborig" class="on">ORIGINAL</button><button id="abtrad">TRADUCCIÓN</button></div>
+      <div class="linea" id="ablinea"><i id="abpos"></i></div>
+      </div>
     <div class="fila"><button class="ac" id="bajar">↓ GUARDAR PAQUETE</button><button id="otra">OTRA CANCIÓN</button></div>
     <p class="nota">En el Lienzo: NUEVA CANCIÓN → ↓ IMPORTAR CANCIÓN. Se agrega al set sin borrar nada.</p>
   </section>
 
-  <p class="estado" id="estado"></p>
+  <section class="prueba" id="prueba"><h2 id="pruebah">AUTOPRUEBA</h2><div id="pruebal"></div></section>
+  <div class="pie"><p class="estado" id="estado"></p><button id="auto" title="Pasa una canción con respuesta conocida por todo el Traductor y dice qué funciona">AUTOPRUEBA</button></div>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
 let elegido = null, tid = null, ocupado = false;
 const NOMBRE = { ktechno: 'KICK', khouse: 'KICK', palmada: 'CLAP', tr909: 'HATS', rimshot: 'PERC', tuvoz: 'SONIDO NUEVO', voz: 'VOZ', pad: 'PAD', drone: 'DRONE', riser: 'SUBIDA', impacto: 'IMPACTO' };
-const ROL = { k: 'KICK', cl: 'CLAP', ch: 'HATS', pc: 'PERC', b: 'BAJO', ln: 'LÍNEA', vz: 'VOZ', pd: 'PAD', dr: 'DRONE', rs: 'SUBIDA', im: 'IMPACTO' };
+const ROL = { k: 'KICK', cl: 'CLAP', ch: 'HATS', pc: 'PERC', b: 'BAJO', ln: 'LÍNEA', lm: 'GROOVE', bt: 'BATERÍA', bu: 'BATERÍA B', vz: 'VOZ', pd: 'PAD', dr: 'DRONE', rs: 'SUBIDA', im: 'IMPACTO' };
 
 fetch('/salud').then((r) => r.json()).then((s) => {
   $('estado').innerHTML = 'SEPARAR INSTRUMENTOS: ' + (s.demucs ? '<b>DEMUCS</b>' : '<b class="no">FILTROS (instala Demucs para más precisión)</b>') +
@@ -119,7 +137,7 @@ function bloquear(si) { ocupado = si; $('ir').disabled = si || !elegido; $('nomb
 
 $('ir').addEventListener('click', async () => {
   if (!elegido || ocupado) return;
-  bloquear(true); $('res').style.display = 'none'; $('prog').style.display = 'flex'; $('barra').style.width = '1%'; $('msg').textContent = 'subiendo la canción a la app (no sale de tu compu)'; $('msg').className = 'msg';
+  bloquear(true); abParar(); $('res').style.display = 'none'; $('prueba').style.display = 'none'; $('prog').style.display = 'flex'; $('barra').style.width = '1%'; $('msg').textContent = 'subiendo la canción a la app (no sale de tu compu)'; $('msg').className = 'msg';
   try {
     const r = await fetch('/traducir', { method: 'POST', body: elegido, headers: { 'X-Archivo': unescape(encodeURIComponent(elegido.name)), 'X-Nombre': unescape(encodeURIComponent($('nombre').value.trim())) } });
     const j = await r.json(); if (!r.ok) throw new Error(j.error || 'error');
@@ -142,7 +160,7 @@ function falla(m) { $('msg').textContent = m; $('msg').className = 'msg err'; bl
 function mostrar(s) {
   bloquear(false); $('prog').style.display = 'none'; $('res').style.display = 'flex';
   $('datos').innerHTML = '';
-  for (const [k, v] of [['TEMPO', s.tempo + ' → ' + s.tempo_suelo], ['GÉNERO', s.suelo], ['TONO', s.tono], ['DURA', Math.floor(s.duracion / 60) + ':' + String(Math.round(s.duracion % 60)).padStart(2, '0')]].concat(s.parecido != null ? [['SE PARECE', s.parecido + '%']] : [])) {
+  for (const [k, v] of [['TEMPO', s.tempo + ' BPM'], ['GÉNERO', s.suelo], ['TONO', s.tono], ['DURA', Math.floor(s.duracion / 60) + ':' + String(Math.round(s.duracion % 60)).padStart(2, '0')]].concat(s.parecido != null ? [['SE PARECE', s.parecido + '%']] : [])) {
     const d = document.createElement('div'); d.innerHTML = '<em>' + k + '</em><b></b>'; d.querySelector('b').textContent = v; $('datos').append(d);
   }
   $('tira').innerHTML = '';
@@ -153,18 +171,79 @@ function mostrar(s) {
   }
   $('chips').innerHTML = '';
   for (const i of s.instrumentos) {
-    const c = document.createElement('span'); const base = i.k.replace(/2$/, '');
+    const c = document.createElement('span'); const base = i.k.replace(/[2-4]$/, '');
     c.innerHTML = '<strong></strong><em></em><i><b></b></i>';
-    c.querySelector('strong').textContent = (ROL[base] || NOMBRE[i.tipo] || i.tipo.toUpperCase()) + (i.k.endsWith('2') ? ' B' : '') + (i.parecido != null ? ' · ' + i.parecido + '%' : '');
+    c.querySelector('strong').textContent = (ROL[base] || NOMBRE[i.tipo] || i.tipo.toUpperCase()) + (i.k.endsWith('2') ? ' B' : i.k.endsWith('3') ? ' C' : i.k.endsWith('4') ? ' D' : '') + (i.parecido != null ? ' · ' + i.parecido + '%' : '');
     c.querySelector('em').textContent = (i.sonido || i.tipo).toUpperCase();
     c.querySelector('b').style.width = (i.parecido != null ? i.parecido : 0) + '%';
     if (i.nuevo) c.className = 'nuevo'; c.title = (i.muestra ? 'recortado del track: ' : 'sonido del lienzo: ') + (i.sonido || i.tipo) + (i.muestra ? ' · limpio ' : ' · parecido al track ') + (i.parecido != null ? i.parecido + '%' : '—') + ' · pasos ' + i.pasos + ' · en ' + i.escenas + ' escenas'; $('chips').append(c);
   }
+  prepararAB(s.escuchar);
   $('nuevos').textContent = s.sonidos_nuevos.length ? 'Sonidos nuevos que se instalan en MIS SONIDOS: ' + s.sonidos_nuevos.join(', ') : '';
 }
 
+// --- escuchar A/B (Web Audio): las dos se bajan enteras y suenan juntas, al mismo sample; el botón elige cuál se oye
+let AC = null, BUF = {}, GAN = {}, FUE = [], abT = false, abIni = 0, abPos = 0, abSonando = false, abListo = false, abRaf = 0;
+const abDur = () => Math.max(BUF.orig ? BUF.orig.duration : 0, BUF.trad ? BUF.trad.duration : 0);
+function abEstado(t) { $('abplay').textContent = t; }
+function abParar() { FUE.forEach((f) => { try { f.stop(); } catch (e) {} }); FUE = []; if (abSonando && AC) abPos = AC.currentTime - abIni; abSonando = false; cancelAnimationFrame(abRaf); }
+async function prepararAB(suenan) {
+  abParar(); abPos = 0; abListo = false; BUF = {}; $('abpos').style.width = '0%';
+  if (!suenan) { $('escuchar').style.display = 'none'; return; }
+  $('escuchar').style.display = 'block';
+  $('esch').textContent = 'ESCUCHAR · LA TRADUCCIÓN SUENA CON ' + suenan.map((k) => ROL[k.replace(/[2-4]$/, '')] || k.toUpperCase()).join(', ') + ' (LO QUE NO SALE DEL TRACK SOLO SUENA EN EL LIENZO)';
+  ab(false); abEstado('CARGANDO…'); const yo = tid;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    for (const k of ['orig', 'trad']) {
+      const r = await fetch('/audio/' + yo + '/' + k); if (!r.ok) throw new Error('no llegó el audio ' + k);
+      BUF[k] = await AC.decodeAudioData(await r.arrayBuffer());
+      if (!GAN[k]) { GAN[k] = AC.createGain(); GAN[k].connect(AC.destination); }
+    }
+    if (yo !== tid) return; abListo = true; ab(abT); abEstado('PLAY');
+  } catch (e) { abEstado('SIN AUDIO'); $('esch').textContent = 'ESCUCHAR · NO SE PUDO CARGAR EL AUDIO: ' + e.message; }
+}
+function abTocar() {
+  if (!abListo) return; abParar(); if (abPos >= abDur() - .05) abPos = 0;
+  AC.resume(); const t0 = AC.currentTime + .05; abIni = t0 - abPos;
+  for (const k of ['orig', 'trad']) { const f = AC.createBufferSource(); f.buffer = BUF[k]; f.connect(GAN[k]); if (abPos < BUF[k].duration) f.start(t0, abPos); FUE.push(f); }
+  abSonando = true; abEstado('PAUSA');
+  const mover = () => { const t = AC.currentTime - abIni; $('abpos').style.width = Math.min(100, t / abDur() * 100) + '%'; if (t >= abDur()) { abParar(); abPos = 0; abEstado('PLAY'); return; } abRaf = requestAnimationFrame(mover); };
+  abRaf = requestAnimationFrame(mover);
+}
+function ab(t) { abT = t; if (GAN.orig) { GAN.orig.gain.value = t ? 0 : 1; GAN.trad.gain.value = t ? 1 : 0; } $('aborig').classList.toggle('on', !t); $('abtrad').classList.toggle('on', t); }
+$('aborig').addEventListener('click', () => ab(false));
+$('abtrad').addEventListener('click', () => ab(true));
+$('abplay').addEventListener('click', () => { if (!abListo) return; if (abSonando) { abParar(); abEstado('PLAY'); } else abTocar(); });
+$('ablinea').addEventListener('click', (e) => { if (!abListo) return; const r = e.currentTarget.getBoundingClientRect(); const seguir_ = abSonando; abParar(); abPos = (e.clientX - r.left) / r.width * abDur(); $('abpos').style.width = (abPos / abDur() * 100) + '%'; if (seguir_) abTocar(); });
+document.addEventListener('keydown', (e) => { if ($('escuchar').style.display === 'none' || e.target.tagName === 'INPUT') return; if (e.code === 'Space') { e.preventDefault(); $('abplay').click(); } if (e.key === 'a' || e.key === 'A') ab(!abT); });
+
+// --- autoprueba
+$('auto').addEventListener('click', async () => {
+  if (ocupado) return;
+  bloquear(true); $('auto').disabled = true; $('res').style.display = 'none'; $('prueba').style.display = 'none';
+  $('prog').style.display = 'flex'; $('barra').style.width = '1%'; $('msg').className = 'msg'; $('msg').textContent = 'autoprueba: una canción con respuesta conocida por todo el Traductor (tarda como una canción)';
+  try {
+    const r = await fetch('/autoprueba', { method: 'POST' }); const j = await r.json(); const id = j.id;
+    const paso = async () => {
+      const t = await (await fetch('/estado/' + id)).json();
+      $('barra').style.width = (t.avance || 1) + '%'; $('msg').textContent = 'autoprueba: ' + (t.mensaje || '');
+      if (t.estado === 'listo') {
+        $('prog').style.display = 'none'; bloquear(false); $('auto').disabled = false;
+        const a = t.autoprueba; $('pruebah').textContent = 'AUTOPRUEBA · ' + (a.ok ? 'TODO BIEN' : 'HAY FALLAS: mándale a Claude una foto de esto');
+        $('pruebal').innerHTML = '';
+        for (const q of a.pruebas) { const d = document.createElement('div'); d.innerHTML = '<b></b><span></span><em></em>'; d.querySelector('b').textContent = q.ok ? '✓' : '✗'; d.querySelector('b').className = q.ok ? 'si' : 'no'; d.querySelector('span').textContent = q.n; d.querySelector('em').textContent = q.detalle; $('pruebal').append(d); }
+        $('prueba').style.display = 'flex'; return;
+      }
+      if (t.estado === 'error') { falla(t.mensaje); $('auto').disabled = false; return; }
+      setTimeout(paso, 800);
+    };
+    paso();
+  } catch (e) { falla('la autoprueba no pudo empezar'); $('auto').disabled = false; }
+});
+
 $('bajar').addEventListener('click', () => { if (tid) location.href = '/paquete/' + tid; });
-$('otra').addEventListener('click', () => { elegido = null; tid = null; $('res').style.display = 'none'; $('nombre').value = ''; $('ir').disabled = true; z.querySelector('strong').textContent = 'SUELTA UNA CANCIÓN AQUÍ'; z.querySelector('p').textContent = 'o toca para elegirla · mp3, wav, flac, m4a'; });
+$('otra').addEventListener('click', () => { abParar(); abListo = false; elegido = null; tid = null; $('res').style.display = 'none'; $('nombre').value = ''; $('ir').disabled = true; z.querySelector('strong').textContent = 'SUELTA UNA CANCIÓN AQUÍ'; z.querySelector('p').textContent = 'o toca para elegirla · mp3, wav, flac, m4a'; });
 </script>
 </body>
 </html>

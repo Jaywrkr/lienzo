@@ -13,7 +13,7 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 PUERTO = int(os.environ.get('TRADUCTOR_PUERTO', '8797'))
 TRABAJOS = {}   # id → {estado, avance, mensaje, resumen, paquete, error}
 LOCK = threading.Lock()
-VERSION = '1.6'
+VERSION = '1.10.0'
 
 
 def trabajar(tid, ruta, nombre, archivo=None):
@@ -27,7 +27,9 @@ def trabajar(tid, ruta, nombre, archivo=None):
         print(f'\nTraduciendo: {archivo or nombre}', flush=True)
         pq, res = traductor.traducir(ruta, nombre, aviso, archivo)
         print(f'  listo: {res["nombre"]} · {res["tempo"]} BPM · {res["tono"]} · compás: {res.get("pulso")} · batería: {res.get("bateria")}', flush=True)
-        with LOCK: TRABAJOS[tid].update(estado='listo', avance=100, resumen=res, paquete=pq, mensaje='listo')
+        audio = res.pop('audio', None)
+        res['escuchar'] = audio['suenan'] if audio else None
+        with LOCK: TRABAJOS[tid].update(estado='listo', avance=100, resumen=res, paquete=pq, mensaje='listo', audio=audio)
     except Exception as e:
         traceback.print_exc()
         print('  ERROR:', e, flush=True)
@@ -35,6 +37,23 @@ def trabajar(tid, ruta, nombre, archivo=None):
     finally:
         try: os.unlink(ruta)
         except Exception: pass
+
+
+def autoprobar(tid):
+    def aviso(m, p=None):
+        with LOCK:
+            TRABAJOS[tid]['mensaje'] = m
+            if p is not None: TRABAJOS[tid]['avance'] = p
+        print(f'  {TRABAJOS[tid].get("avance", 0):>3}%  {m}', flush=True)
+    try:
+        import autoprueba
+        print('\nAUTOPRUEBA: una canción con respuesta conocida por el Traductor completo', flush=True)
+        r = autoprueba.correr(aviso)
+        for q in r['pruebas']: print(('  OK   ' if q['ok'] else '  FALLA ') + q['n'] + ': ' + q['detalle'], flush=True)
+        with LOCK: TRABAJOS[tid].update(estado='listo', avance=100, autoprueba=r, mensaje='listo')
+    except Exception as e:
+        traceback.print_exc()
+        with LOCK: TRABAJOS[tid].update(estado='error', error=str(e), mensaje='la autoprueba no pudo correr: ' + str(e))
 
 
 class H(BaseHTTPRequestHandler):
@@ -57,7 +76,14 @@ class H(BaseHTTPRequestHandler):
         if m:
             with LOCK: t = dict(TRABAJOS.get(m.group(1)) or {})
             if not t: return self.enviar(404, {'error': 'no existe'})
-            t.pop('paquete', None); return self.enviar(200, t)
+            t.pop('paquete', None); t.pop('audio', None); return self.enviar(200, t)
+        m = re.match(r'^/audio/([a-f0-9]{32})/(orig|trad)$', p)
+        if m:
+            with LOCK: t = TRABAJOS.get(m.group(1))
+            a = t and t.get('audio')
+            f = a and os.path.join(a['dir'], m.group(2) + '.wav')
+            if not f or not os.path.exists(f): return self.enviar(404, {'error': 'no hay audio'})
+            return self.enviar(200, open(f, 'rb').read(), 'audio/wav')
         m = re.match(r'^/paquete/([a-f0-9]{32})$', p)
         if m:
             with LOCK: t = TRABAJOS.get(m.group(1))
@@ -68,6 +94,11 @@ class H(BaseHTTPRequestHandler):
         self.enviar(404, {'error': 'no existe'})
 
     def do_POST(self):
+        if self.path.split('?')[0] == '/autoprueba':
+            tid = uuid.uuid4().hex
+            with LOCK: TRABAJOS[tid] = {'estado': 'trabajando', 'avance': 1, 'mensaje': 'empezando la autoprueba'}
+            threading.Thread(target=autoprobar, args=(tid,), daemon=True).start()
+            return self.enviar(200, {'id': tid})
         if self.path.split('?')[0] != '/traducir': return self.enviar(404, {'error': 'no existe'})
         n = int(self.headers.get('Content-Length') or 0)
         if n <= 0 or n > 300 * 1024 * 1024: return self.enviar(413, {'error': 'archivo vacío o muy grande (máx. 300 MB)'})

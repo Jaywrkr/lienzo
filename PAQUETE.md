@@ -19,6 +19,7 @@ Formas de importarlo:
     "n": "TOES",              // nombre (máx. 20)
     "g": "PRETTY TOES",       // etiqueta
     "su": "techno",           // suelo (género): una clave de SUELOS; si no existe → minimal
+    "bpm": 127,               // v122, opcional: tempo propio de la canción (60–190); si no viene, el del suelo
     "key": -2,                // tono del lienzo (La = 0 … Sol = -2), como TONOS
     "maj": false,             // mayor / menor
     "f": {                    // figuras: clave corta (a-z0-9, máx. 8) → receta
