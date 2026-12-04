@@ -35,12 +35,13 @@ async def main():
     else:
       await pg.click('#set .scn')
     await pg.wait_for_timeout(300)
-    btn = pg.locator('#set .scg button', has_text='IMPORTAR CANCIÓN')
+    btn = pg.locator('#set .scg button', has_text='IMPORTAR DEL TRADUCTOR')
     print('botón visible', await btn.is_visible())
     await pg.screenshot(path=f'/tmp/t/pq-menu-{TAG}.png')
     async with pg.expect_file_chooser() as fc:
       await btn.click()
-    await (await fc.value).set_files(PQ); await pg.wait_for_timeout(1800)
+    await (await fc.value).set_files(PQ); await pg.wait_for_timeout(1500)
+    await pg.click('#pqask button[data-v=c]'); await pg.wait_for_timeout(1800)
     s2 = await pg.evaluate(f"{L}.lzSnap()")
     print('por el botón: canciones', len(s2['bar']))
     await pg.screenshot(path=f'/tmp/t/pq-final-{TAG}.png')

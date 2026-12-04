@@ -60,21 +60,25 @@
 - `texturas`: 1 o 2 grupos de escenas por la pista de música; el segundo grupo lleva figuras `lm`..`lm4`.
 - `secciones` usa también graves medios y brillo de la pista de música.
 
-## v127 + Traductor 1.13 (4 dic 2026) · BANCO 2
-- Lienzo: cada sonido de MIS SONIDOS que vino de un paquete guarda `o` (canción), `k` ('golpe'|'compas') y `rol`. `paintSnd` deja arriba las grabaciones y arma `#banco2` (paintBanco): filtro TODO/GOLPES/COMPASES, un grupo por canción (cerrado salvo el recién traído), filas ▶ (escucha sola, compás en loop, directo a destination) · nombre · + LIENZO · ×. `pqImportar(o, solo)`: con `solo` solo instala sonidos. Un compás sube como figura que suena una vez por compás (`ed` fila 0 paso 0, fr 1). Prueba `pruebas/banco127.py`.
-- Traductor: `BANCO_X` junta los recortes que la canción no usa (KICK ENTERO antes del corte a 150 Hz, notas de bajo, línea, recortes con constancia ≥ .35) y viajan en `instrumentos`; `etiquetar()` pone `o`, `k`, `rol` y nombres cortos sin la canción.
-- Rama aparte sin subir: `claude/traductor-musica` (escenas largas en dos mitades + elección de compases que se autoevalúa). En la simulación sube Tape de 78 a 84, pero en el Lienzo real This Could Be bajó de 71 a 66: falta entender por qué antes de usarla.
+## Mapa · sonidos de canciones (Traductor → Lienzo), al día v130 + Traductor 2.0
+La idea: **el Traductor saca sonidos; el Lienzo hace música con ellos.** Copiar la canción entera queda como opción secundaria.
 
-## v126 + Traductor 1.12 (4 dic 2026)
-- Lienzo: en modo track, `gFull` (×2) → `tLim` (DynamicsCompressor −9 dB, ratio 20, ataque 2 ms) → `tMk` (×1.15) → `safe`. Ya no pasa por el shaper `fin` (saturaba con 2.2). Medido: rms −8.8 dB (original −9.3), graves ±1 dB, sin pasar el tramo lineal de `safe`.
-- Traductor: bajo como vueltas (`bj`, pista `bajo`, hasta 4 compases, 8 sonidos) que reemplazan b/b2/b3; `frase_bajo` se sigue midiendo (autoprueba). Las vueltas entran donde la pista tiene ≥12% de su energía máxima. Piso de volumen .03 (antes .2: la voz sonaba fuerte). Mapa: fila vacía si la canción no tiene esa pista.
-- This Could Be grabado en el Lienzo real: parecido 71 (antes 60), escena SUBIDA 47 es la más floja; medios +3 dB en los grooves, agudos −3 dB (pistas de prueba a 22 kHz).
+**Traductor** (`herramientas/traductor/`)
+- `servidor.py` (puerto 8797): `/traducir` → hilo `trabajar` → `traductor.traducir`. Al terminar guarda en `traducciones/<id>/` (resumen + paquete; en `.gitignore`).
+- Rutas: `/historial` (lista), `/abrir/<id>` (vuelve a cargar sin traducir), `/sonidos/<id>` (lista con familia, golpe/compás, propuesto `p`, forma de 48 barras), `/sonido/<id>/<sid>` (wav), `POST /paquete/<id>/sonidos {ids}` (archivo `*.sonidos.json` con `solo: true` y solo los ★) y `/paquete/<id>` (canción entera).
+- `traductor.py`: separa (Demucs) → compás (beat_this) → escenas → patrones y recortes. `vueltas_escenas` arma los compases por escena: período P de 1/2/4/8, transición al final, sonidos compartidos. Cada compás sale con `nb: 1` y `bpm` exacto (240 / largo real). Por familia va una frase `×2` (2 compases seguidos). Lo que la canción no usa viaja igual (`BANCO_X`).
+- `sonidos.py`: `etiquetar` (canción `o`, `k` golpe/compás, `rol`), `frases_voz` (corridas de compases donde canta, 1/2/4) y `afinar_banco`. Este último pone nombres con la escena (`BAJO · DROP`, `MÚSICA ×2 · BREAK`) y marca hasta 12 propuestos `p` por turnos entre familias; dentro de cada familia, el más distinto a los ya elegidos (huella espectral).
+- `web/index.html`: arriba SONIDOS DE ESTA CANCIÓN (▶, forma, ☆; los ★ se guardan en localStorage `traductor-fav-<id>`), luego VER TODOS, ↓ GUARDAR SONIDOS ★, y LA CANCIÓN ENTERA plegada (escenas, QUÉ TAN CERCA, escuchar A/B, ↓ GUARDAR TAMBIÉN LA CANCIÓN). Abajo, CANCIONES YA TRADUCIDAS.
 
-## v125 + Traductor 1.11 (4 dic 2026)
-- Lienzo: patrones con prefijo `E:` (filas desde el inicio de la escena), `EF:` (solo el último compás de la escena) y `EN:` (todos menos el último). Figuras crudo (recortes del track): sin fusión/cables/tejido/reglas con vecinas, sin highpass 150 Hz (10 Hz), sin reverb de borde, sin fantasma/humano/swing; no cuentan para `mg`. `__mb.track(on)` empuja 2.2/KS al limitador. `window.__lienzo.grabaPCM(on)` graba la salida (pruebas). MAXS 800.
-- Traductor: `vueltas_escenas` (compases por escena, P 1/2/4/8, compás de transición, sonidos compartidos), tope MAXF por escena, `ajustar_familias` por energía, `DIAG['mapa']` (familia × escena) y la sección QUÉ TAN CERCA en la web.
-- Medido grabando el Lienzo real (This Could Be): parecido por escena 41–75, promedio 60 (antes del arreglo de vecinas y highpass: 4). Graves −3…−5 dB, agudos −3…−10 dB vs el mp3 masterizado (parte de los agudos es que las pistas de prueba están a 22 kHz).
-- Paquete ~14 MB, 35 sonidos; todo va a RAM. Pendiente: separar kick/clap/hats, probar otras canciones, carga perezosa de sonidos, tempo con decimales.
+**Lienzo** (`src/main.js`, `src/engine.js`)
+- Biblioteca (v128): `#masg` = buscador `#busca` → pestañas `.bt3` (LIENZO/MÍOS/CANCIONES, localStorage `lienzo-bib`) → `#bres` (búsqueda) · `#snd` (MÍOS) · `#banco2` (CANCIONES) · `#biblz` (fábrica). Una sola fila `bancoFila(s, conO)`: ▶ · nombre arrastrable · ☆ (`s.fav`) · + LIENZO · ×. `paintBanco`: filtros TODO/GOLPES/COMPASES/★, grupos por canción, QUITAR ESTA CANCIÓN (no toca lo que usa una figura). En celular, `.app:not(.est) #masg{max-height:100%}`.
+- Importar: todo pasa por `pqElegir(null)` → `pqArchivo` → si `o.solo`, entra directo a CANCIONES (v130); si no, `pqPregunta` (SOLO SONIDOS / SONIDOS + CANCIÓN). Cada sonido guarda `o, k, rol, bpm, be (bpm exacto), key, maj, nb`.
+- Al tempo y al tono (v129): `cmpDe(f)` → `abufMake` → `tuvoz` con `p.cmp` → `estira()` del motor (batería: golpe por golpe; el resto: WSOLA 2048/1024/±768, caché por buffer). `nbDe(e)` da los compases y el tempo de origen: sin `be`, usa el largo menos 20 ms de margen. `tonoDif(e)` da los semitonos al tono del set, por tónica relativa menor. La figura guarda `st` (solo si ≠ 0), que entra en `smpK`. Botón `#tonb` (AJUSTAR TONO) junto a FRASE. Un compás de N sube con `fr = N` y variante 'nota'.
+- Recortes en el Lienzo real (v125): figuras crudo sin fusión/cables/tejido con vecinas, sin highpass de 150 Hz, sin reverb de borde ni humano/swing. Prefijos de patrón `E:` `EF:` `EN:` (filas desde el inicio de la escena / solo el último compás / todos menos el último). Máster en modo track (v126): `gFull ×2 → tLim (−9 dB, ratio 20) → tMk ×1.15 → safe`.
+- Pruebas: `biblioteca128`, `tempo129` (grilla de 124, tono 220 → 185 Hz) y `traer130`, dentro de `pruebas/todo.sh` (30 pruebas). Grabar el Lienzo real: `window.__lienzo.grabaPCM(on)`.
+
+**Medido** (This Could Be y Binary Digit · Tape): la canción entera se parece 71–80%. Batería de Tape (138) en un set a 124: golpes a 0,2 ms de la grilla. Bajo y música estirados: mismo tono, sin huecos, 12–96 ms por compás.
+**No se sincroniza:** los sonidos viven en localStorage/IndexedDB de cada navegador.
 
 ## v124 + Traductor 1.10 (3 dic 2026)
 - Estéreo: sonido con `s: 2` = int16 intercalado L R (a 44.1 kHz). `vozDec2`, `SMPR[id]`, `setMic(a, f0, crudo, der)` → `MICR` en el motor. Tope de importación 1.2 M caracteres.

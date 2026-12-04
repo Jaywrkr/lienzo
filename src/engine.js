@@ -1935,6 +1935,27 @@ function micF0(a) { // tono de la voz (autocorrelación en la parte más fuerte)
 let MICRAW = false; // muestra recortada de un track: suena tal cual (sin filtro de graves, largo real) y se afina solo si trae tono
 function setMic(a, f0, crudo, der) { MIC = a && a.length > (crudo ? 200 : 2000) ? a : null; MICRAW = !!(MIC && crudo); MICR = MICRAW && der && der.length === MIC.length ? der : null; MICF0 = MIC ? (typeof f0 === 'number' ? f0 : micF0(MIC)) : 0; return MICF0; }
 function micSrc() { if (MIC) return MIC; if (!MICPH) { MICPH = renderWith('speak', BANK.speak[0][1]).L.slice(); MICF0 = 0; } return MICPH; }
+const EST = new WeakMap(); // compás de canción estirado: se calcula una vez por largo
+function estira(L, R, fac, golpes) {
+  let m = EST.get(L); if (!m) { m = new Map(); EST.set(L, m); } const kk = (golpes ? 'g' : 't') + fac.toFixed(4); if (m.has(kk)) return m.get(kk);
+  const n = L.length, out = Math.max(1, Math.round(n * fac)), A = new Float32Array(out), B = R ? new Float32Array(out) : null;
+  if (golpes) { // batería: cada golpe entero, corrido a su lugar nuevo (no se estira nada, el pegue queda intacto)
+    const H = 256, nf = Math.floor(n / H), en = new Float32Array(nf); let mx = 0;
+    for (let i = 0; i < nf; i++) { let e = 0; for (let k = 0; k < H; k++) { const x = L[i * H + k] + (R ? R[i * H + k] : 0); e += x * x; } en[i] = Math.sqrt(e / H); if (en[i] > mx) mx = en[i]; }
+    const on = [0]; for (let i = 2; i < nf; i++) { const p0 = (i - 1) * H; if (en[i] > .1 * mx && en[i] > 1.6 * Math.max(en[i - 1], en[i - 2], 1e-6) && p0 - on[on.length - 1] > SR * .045) on.push(p0); }
+    on.push(n);
+    for (let j = 0; j + 1 < on.length; j++) { const s0 = on[j], s1 = on[j + 1], d0 = Math.round(s0 * fac), d1 = j + 2 < on.length ? Math.round(s1 * fac) : out, ln = Math.min(s1 - s0, d1 - d0, out - d0), fo = Math.min(96, ln);
+      for (let k = 0; k < ln; k++) { const g = k >= ln - fo ? (ln - k) / fo : 1; A[d0 + k] = L[s0 + k] * g; if (B) B[d0 + k] = R[s0 + k] * g; } }
+  } else { // bajo, música, voz: WSOLA (ventanas que se buscan el empalme más parecido; el tono no cambia)
+    const N = 2048, Hs = 1024, tol = 768, w = new Float32Array(N); for (let k = 0; k < N; k++) w[k] = .5 - .5 * Math.cos(2 * Math.PI * k / N);
+    const mo = (i) => (i < n ? L[i] + (R ? R[i] : 0) : 0); let prev = 0;
+    for (let o = 0, fr = 0; o < out; o += Hs, fr++) { const nom = Math.min(n - 1, Math.round(o / fac)); let best = nom;
+      if (fr > 0) { const tg = prev + Hs; let bv = -Infinity; for (let d = -tol; d <= tol; d += 8) { const p = nom + d; if (p < 0 || p >= n) continue; let c = 0; for (let k = 0; k < N; k += 8) c += mo(p + k) * mo(tg + k); if (c > bv) { bv = c; best = p; } } }
+      for (let k = 0; k < N && o + k < out; k++) { const p = best + k; if (p >= n) break; const g = fr === 0 && k < Hs ? 1 : w[k]; A[o + k] += L[p] * g; if (B) B[o + k] += R[p] * g; }
+      prev = best; }
+  }
+  const r = [A, B]; m.set(kk, r); return r;
+}
 function vzRatio(p) { const t = mf(p.root || 57); if (MIC && MICF0) { let r = t / MICF0; while (r > 1.42) r /= 2; while (r < .707) r *= 2; return r; } return Math.pow(2, ((p.root || 57) - 57) / 12); }
 function vzRead(src, pos) { const i = pos | 0; if (i < 0 || i + 1 >= src.length) return 0; const f = pos - i; return src[i] + (src[i + 1] - src[i]) * f; }
 function tuvoz(p) {
@@ -1959,6 +1980,11 @@ function tuvoz(p) {
     for (let i = 0; i < n; i++) { const e = Math.min(1, i / 220, (n - i) / 2200); L[i] *= e; R[i] *= e; }
     return post(L, R, p);
   }
+  if (MICRAW && p.cmp && modo === 'nota') { // compás de una canción: dura lo que dura en el tempo de ahora; se mueve de tono si se pide
+    const tr = Math.pow(2, (p.st || 0) / 12), fac = (p.est || 1) * tr; let A = src, B = MICR; if (Math.abs(fac - 1) > .002) { const q = estira(src, MICR, fac, !!p.gol); A = q[0]; B = q[1]; }
+    const n = Math.max(200, Math.min(Math.floor(A.length / tr), Math.floor(SR * 24))), L = new Float32Array(n), R = B ? new Float32Array(n) : null;
+    for (let i = 0; i < n; i++) { const e = Math.min(1, i / 24, (n - i) / 300); L[i] = (tr === 1 ? A[i] || 0 : vzRead(A, i * tr)) * e; if (R) R[i] = (tr === 1 ? B[i] || 0 : vzRead(B, i * tr)) * e; }
+    return post(L, R || L.slice(), p); }
   if (MICRAW && (modo === 'nota' || modo === 'corte' || modo === 'reves')) { const r2 = MICF0 ? rt : 1, n = Math.max(200, Math.min(Math.floor(src.length / r2), Math.floor(SR * (modo === 'corte' ? .16 : 3)))), L = new Float32Array(n), fo = modo === 'corte' ? 900 : 600;
     for (let i = 0; i < n; i++) L[i] = vzRead(src, (modo === 'reves' ? n - 1 - i : i) * r2) * Math.min(1, i / 24, (n - i) / fo) * (modo === 'reves' ? Math.pow(i / n, 1.6) : 1);
     let R = L.slice(); if (MICR) { R = new Float32Array(n); for (let i = 0; i < n; i++) R[i] = vzRead(MICR, (modo === 'reves' ? n - 1 - i : i) * r2) * Math.min(1, i / 24, (n - i) / fo) * (modo === 'reves' ? Math.pow(i / n, 1.6) : 1); } return post(L, R, p); }

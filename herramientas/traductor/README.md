@@ -15,11 +15,23 @@ Corre en tu compu: sin IA de pago, sin tokens, y la canción no sale de tu compu
 
 ## Usar
 1. Doble clic en el ícono **Traductor** del escritorio (o abrir.bat / abrir.command). Se abre el navegador en http://localhost:8797
-2. Suelta una canción (mp3, wav, flac).
-3. Toca **TRADUCIR** y espera (con Demucs, unos minutos por canción sin tarjeta gráfica).
-4. Toca **↓ GUARDAR PAQUETE**.
-5. En el Lienzo: **NUEVA CANCIÓN → ↓ IMPORTAR CANCIÓN** y elige el paquete. Se agrega al set sin borrar nada.
+2. Suelta una canción (mp3, wav, flac) y toca **TRADUCIR**. Con Demucs tarda unos minutos por canción sin tarjeta gráfica.
+3. Arriba salen los **SONIDOS DE ESTA CANCIÓN**, por familia: kick, batería, bajo, música y voz. Hay unos 12 propuestos, los más distintos entre sí; **VER TODOS** muestra el resto.
+4. Toca ▶ para escuchar cada uno. Los compases suenan en loop.
+5. Marca con ☆ los que te gusten y toca **↓ GUARDAR SONIDOS ★**. Es un archivo chico.
+6. En el Lienzo: **SONIDOS → CANCIONES → ↓ IMPORTAR DEL TRADUCTOR** y elige ese archivo. Los sonidos entran directo, al tempo y al tono de tu canción.
+7. Si también quieres la canción armada: abre **LA CANCIÓN ENTERA** y toca **↓ GUARDAR TAMBIÉN LA CANCIÓN**. En el Lienzo elige SONIDOS + CANCIÓN.
 
+Cada canción traducida queda en **CANCIONES YA TRADUCIDAS** (carpeta `traducciones/`): se vuelve a abrir sin esperar otra vez.
+
+## Archivos
+| Archivo | Qué hace |
+|---|---|
+| `servidor.py` | la app local: la página, traducir, sonidos, historial |
+| `traductor.py` | escucha la canción: separa, compás, tono, escenas, patrones y recortes |
+| `sonidos.py` | el banco: nombres (BAJO · DROP), frases de voz y los 12 propuestos |
+| `escucha.py` | toca la traducción como el Lienzo y mide cuánto se parece |
+| `web/index.html` | la pantalla |
 
 ## Qué hace por dentro
 | Paso | Herramienta (gratis, código abierto) |
