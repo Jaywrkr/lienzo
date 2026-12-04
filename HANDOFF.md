@@ -60,6 +60,14 @@
 - `texturas`: 1 o 2 grupos de escenas por la pista de música; el segundo grupo lleva figuras `lm`..`lm4`.
 - `secciones` usa también graves medios y brillo de la pista de música.
 
+## v129 + Traductor 1.14 (4 dic 2026) · Al tempo y al tono
+- Motor (`engine.js`): `estira(L, R, fac, golpes)` con caché por buffer y factor. `golpes`: detecta golpes (energía en tramos de 256) y copia cada uno entero a su lugar nuevo, con fade de 2 ms. Si no, WSOLA con ventana de 2048, salto de 1024 y búsqueda de ±768 sobre L+R, aplicado igual a los dos canales. En `tuvoz`, `p.cmp` (solo modo nota) estira a `est·2^(st/12)` y lee a `2^(st/12)`; tope 24 s.
+- `main.js`: `nbDe(e)` decide cuántos compases dura (1/2/4/8) y su tempo de origen. Usa `e.bpm` exacto si el sonido lo trae (`be`); si no, el largo menos 20 ms de margen. `cmpDe(f)` arma los parámetros para `abufMake`. `tonoDif(e)` da los semitonos al tono del set, comparando la tónica relativa menor, en −6…+5. La figura guarda `st`, que entra en `smpK`, así que la caché ya distingue tempo y tono. Botón `#tonb` junto a FRASE. Un compás de N compases sube con `fr = N` y variante 'nota'.
+- Al importar, cada sonido guarda `bpm`, `be`, `key`, `maj` y `nb`, del sonido o de la canción del paquete.
+- Traductor: cada compás lleva `nb: 1` y `bpm` exacto (240 / largo real del compás). Por cada familia (bajo, música, voz) va una frase `· 2 COMPASES` (`nb: 2`) de la escena con más energía que se mueve en 2 o más compases. Solo va al banco.
+- Medido: batería real de Tape (138) en un set a 124 → golpes a 0,2 ms de la grilla (máximo 1,2 ms). 12 compases de bajo y música estirados: mismo tono, sin huecos, 12–96 ms cada uno. Prueba `pruebas/tempo129.py`: grilla de 124, 220 Hz se mantienen y AJUSTAR TONO −3 da 185 Hz.
+- Límite: más allá de ±15% de tempo el estirado se nota (el Lienzo lo permite entre ×0,5 y ×2).
+
 ## v128 (4 dic 2026) · Biblioteca única
 - Panel `#masg`: buscador `#busca` → pestañas `.bt3` (lienzo/mios/canciones, guardada en localStorage `lienzo-bib`) → `#bres` (resultados de búsqueda en MÍOS y CANCIONES) · `#snd` (MÍOS) · `#banco2` (CANCIONES) · `#biblz` (fábrica: recientes, familias, grilla). `bibTab(k)` muestra uno; con texto en el buscador se ven `#bres` + la grilla filtrada.
 - Una sola fila `bancoFila(s, conO)`: ▶ · nombre (arrastrable, `data-smp`) · ☆ (`s.fav`, se guarda con `smpGuarda`) · + LIENZO · ×. `paintSnd` pinta MÍOS y llama `paintBanco` (filtros TODO/GOLPES/COMPASES/★, grupos por canción, QUITAR ESTA CANCIÓN deja lo que usa una figura).

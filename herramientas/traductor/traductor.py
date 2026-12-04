@@ -1222,7 +1222,7 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
                 pk = (np.max(np.abs(xs)) if xs is not None else np.max(np.abs(x))) + 1e-9
                 x = x / pk * .9; xs = xs / pk * .9 if xs is not None else None
                 sid = 's' + base + clave + str(qi)
-                nv = {'id': sid, 'n': (nomb + ' ' + str(qi + 1) + ' ' + nombre.upper())[:20], 'b': enc(ES.para_lienzo(x)), 'c': 1, 'r': 44100, 'f0': 0, 'k': 'compas'}
+                nv = {'id': sid, 'n': (nomb + ' ' + str(qi + 1) + ' ' + nombre.upper())[:20], 'b': enc(ES.para_lienzo(x)), 'c': 1, 'r': 44100, 'f0': 0, 'k': 'compas', 'nb': 1, 'bpm': round(240 / (z - a), 3)}
                 if xs is not None: nv.update(b=enc2(xs[0], xs[1]), s=2)
                 sids.append((sid, nv, x))
             ks = [k for k in figs if meta.get(k, {}).get('rol') == rol_ or (rol_ == 'arriba' and meta.get(k, {}).get('rol') in ('clap', 'hats', 'perc'))]
@@ -1258,6 +1258,20 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
                 muestras[kk] = [x, 0]; elegidos[kk] = {'sonido': 'transición del track' if pat.startswith('EF') else 'compás entero del track', 'parecido': round(ve['parecido'] * 100), 'muestra': True}
                 for i in escs: esc[i].append(kk)
             con_bucles.add(pista_)
+            if rol_ in ('bajo', 'linea', 'voz'):
+                cands = [i for i, pl in ve['escenas'].items() if pl['P'] >= 2 and segs[i][1] - segs[i][0] >= 4]
+                if cands:
+                    i = max(cands, key=lambda i: E[pista_][i]); a0_, a1_ = segs[i]
+                    ini = max(range(a0_, a1_ - 2, 2), key=lambda b: rms(pistas[pista_][int((ve['t'](b)[0] or 0) * SR):int((ve['t'](b + 1)[1] or 0) * SR)]) if ve['t'](b)[0] is not None and ve['t'](b + 1)[1] is not None else -1)
+                    a, _ = ve['t'](ini); _, z = ve['t'](ini + 1)
+                    if a is not None and z is not None and z - a < 5.5:
+                        b0 = int(max(0, a - .004) * SR); b1 = b0 + int((z - a + .016) * SR); xf = np.array(pistas[pista_][b0:b1], dtype=np.float32); nf_ = len(xf); qf = np.arange(nf_)
+                        fd = np.minimum(1, np.minimum(qf / (.006 * SR), (nf_ - qf) / (.014 * SR))); xf = xf * fd
+                        xsf = np.array(ESTEREO[pista_][:, b0:b1], dtype=np.float32) * fd if pista_ in ESTEREO and ESTEREO[pista_].shape[1] >= b1 else None
+                        pkf = (np.max(np.abs(xsf)) if xsf is not None else np.max(np.abs(xf))) + 1e-9
+                        nvf = {'id': 's' + base + clave + 'f2', 'n': nomb + ' · 2 COMPASES', 'b': enc(ES.para_lienzo(xf / pkf * .9)), 'c': 1, 'r': 44100, 'f0': 0, 'k': 'compas', 'nb': 2, 'bpm': round(480 / (z - a), 3)}
+                        if xsf is not None: nvf.update(b=enc2(xsf[0] / pkf * .9, xsf[1] / pkf * .9), s=2)
+                        BANCO_X.append(nvf)
             DIAG.setdefault('vueltas', {})[pista_] = {'sonidos': len(sids), 'figuras': len(orden), 'transiciones': sum(1 for p_ in ve['escenas'].values() if p_['fin'] is not None)}
         except Exception:
             if os.environ.get('TRADUCTOR_DEBUG'): import traceback; traceback.print_exc()
@@ -1416,7 +1430,7 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
     # diagnóstico: lo que midió, para revisar con datos reales (el Lienzo lo ignora)
     try:
         st0 = float(np.median(np.diff(steps)))
-        DIAG.update(version='1.13', tempo=round(float(tempo), 2), duracion=round(dur, 1), tono=NOMBRES_ES[pc] + (' mayor' if mayor else ' menor'),
+        DIAG.update(version='1.14', tempo=round(float(tempo), 2), duracion=round(dur, 1), tono=NOMBRES_ES[pc] + (' mayor' if mayor else ' menor'),
                     parecido=parecido_total, compases=len(barras), paso_s=round(st0, 4))
         dd = {}
         for kk, m in meta.items():

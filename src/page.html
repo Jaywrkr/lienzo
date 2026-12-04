@@ -347,6 +347,7 @@ html,body{overflow:clip}
 #sndl .sndc .sndx{padding:0 6px;color:var(--mute);border-left:1px solid var(--line)}
 #banco2,#bres{display:flex;flex-direction:column;gap:4px}
 #masg [hidden]{display:none!important}
+#tonb[aria-pressed=true]{color:var(--hot)}
 .app:not(.est) #masg{max-height:100%}
 .app:not(.est) #masg #biblz{min-height:min(320px,60%)}
 #biblz{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0}
@@ -844,7 +845,7 @@ html,body{overflow:clip}
   </section>
   <div class="code"><span id="codet">TODO</span><input id="codei" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="código: eco(0.4).sucio(3)" aria-label="Código de efectos"><button id="codeb">OK</button></div>
   <div class="words" id="words" aria-label="Efectos disponibles"></div>
-  <nav class="act" id="act" aria-label="Figuras elegidas"><span id="actn"></span><button id="grv" style="display:none">● VOZ</button><button id="mut">DORMIR</button><button id="fra">FRASE ×1</button><button id="pas" style="display:none" title="Editar pasos (o mantén presionada la figura)">PASOS</button><button id="dup" title="Copiar (Ctrl/Cmd + D)">COPIAR</button><button id="del">QUITAR</button><div id="pal" role="slider" aria-label="Sonido de la figura elegida: desliza para cambiar"></div></nav>
+  <nav class="act" id="act" aria-label="Figuras elegidas"><span id="actn"></span><button id="grv" style="display:none">● VOZ</button><button id="mut">DORMIR</button><button id="fra">FRASE ×1</button><button id="tonb" style="display:none">AJUSTAR TONO</button><button id="pas" style="display:none" title="Editar pasos (o mantén presionada la figura)">PASOS</button><button id="dup" title="Copiar (Ctrl/Cmd + D)">COPIAR</button><button id="del">QUITAR</button><div id="pal" role="slider" aria-label="Sonido de la figura elegida: desliza para cambiar"></div></nav>
   <nav class="tray" id="tray" aria-label="Agregar figuras"></nav>
   <nav class="suelo" id="suelo" aria-label="Suelo: el género de todo el lienzo"></nav>
   <div class="foot"><span>código: todo o lo elegido</span><span id="estado">124 BPM · La menor</span></div>
