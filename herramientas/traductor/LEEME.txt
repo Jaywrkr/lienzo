@@ -1,4 +1,4 @@
-TRADUCTOR - convierte una cancion en una cancion del Lienzo
+TRADUCTOR - saca los sonidos de una cancion para usarlos en el Lienzo
 
 INSTALAR (una sola vez)
 1. Doble clic en instalar.bat
@@ -8,7 +8,9 @@ INSTALAR (una sola vez)
 USAR
 1. Doble clic en el icono "Traductor" (se abre en el navegador).
 2. Suelta una cancion y toca TRADUCIR.
-3. Toca GUARDAR PAQUETE.
-4. En el Lienzo: NUEVA CANCION -> IMPORTAR CANCION.
+3. Escucha los sonidos con el boton de play y marca con estrella los que te gusten.
+4. Toca GUARDAR SONIDOS.
+5. En el Lienzo: SONIDOS -> CANCIONES -> IMPORTAR DEL TRADUCTOR.
 
+Las canciones ya traducidas quedan en la lista: se abren sin esperar otra vez.
 No cierres la ventana negra mientras lo usas: es el traductor trabajando.

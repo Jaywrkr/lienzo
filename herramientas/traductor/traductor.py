@@ -6,6 +6,7 @@ La app (servidor.py) usa traducir(ruta, nombre, aviso) y muestra el progreso.
 """
 import sys, os, json, re, base64, collections, unicodedata
 import numpy as np
+from sonidos import etiquetar, frases_voz, afinar_banco
 import librosa
 from scipy.signal import butter, sosfiltfilt
 
@@ -635,22 +636,6 @@ def vueltas_escenas(pista, steps, fase, segs, secs, tope=4, cupo=8, fin_ok=True)
     return {'sonidos': sonidos, 'escenas': plan, 'parecido': round(float(np.mean(sims)) if sims else 0, 2), 't': (lambda b: (t_bar(b), t_bar(b + 1)))}
 
 
-def etiquetar(nuevos, nombre):
-    """para el BANCO 2 del Lienzo: de qué canción viene cada sonido, si es golpe o compás, qué es, y un nombre corto (sin la canción)"""
-    u = nombre.upper(); notas = 0; vistos = collections.Counter()
-    ROL = (('KICK', 'kick'), ('CLAP', 'clap'), ('HATS', 'hats'), ('PERC', 'perc'), ('BATERÍA', 'bateria'), ('BAJO', 'bajo'), ('MÚSICA', 'musica'), ('LÍNEA', 'musica'), ('VOZ', 'voz'))
-    for n_ in nuevos:
-        nm = str(n_.get('n', 'SONIDO'))
-        for L in range(len(u), 0, -1):
-            if nm.endswith(' ' + u[:L]): nm = nm[:-(L + 1)]; break
-        n_['k'] = n_.get('k', 'golpe'); n_['o'] = u[:30]
-        n_['rol'] = next((r for p, r in ROL if nm.startswith(p)), '')
-        if n_['rol'] == 'bajo' and n_['k'] == 'golpe' and not nm.startswith('BAJO ') : notas += 1; nm = 'NOTA DE BAJO ' + str(notas)
-        if nm.startswith('LÍNEA') and n_['k'] == 'golpe': nm = 'NOTA DE MÚSICA'
-        if nm == 'KICK' and n_['k'] == 'golpe' and any(q.get('n') == 'KICK ENTERO' for q in nuevos): nm = 'KICK GRAVE'
-        vistos[nm] += 1; n_['n'] = (nm if vistos[nm] == 1 else nm + ' ' + str(vistos[nm]))[:20]
-
-
 def notas_pasos(steps, fase, segs, secs, base, notas=None, curva=None):
     """nota (midi) de cada paso: la que más se repite en ese paso a lo largo de los compases"""
     st_ = np.median(np.diff(steps)); por = {k: [] for k in base}
@@ -888,7 +873,7 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
                 def en_pulsos(sh):
                     t_ = np.asarray(bts) + sh * st0
                     ix = np.clip(np.round(t_ * SR / 256).astype(int), 0, len(E) - 1)
-                    return float(np.sum([E[np.clip(ix + d, 0, len(E) - 1)].max() if False else E[np.clip(ix + d, 0, len(E) - 1)] for d in (-1, 0, 1)], axis=0).sum())
+                    return float(np.sum([E[np.clip(ix + d, 0, len(E) - 1)] for d in (-1, 0, 1)], axis=0).sum())
                 pun = {sh: en_pulsos(sh) for sh in (-1, 0, 1, 2)}
                 mejor = max(pun, key=pun.get)
                 DIAG['semicorchea_corrida'] = mejor; DIAG['energia_en_pulsos'] = {str(k_): round(v_, 1) for k_, v_ in pun.items()}
@@ -1258,6 +1243,10 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
                 muestras[kk] = [x, 0]; elegidos[kk] = {'sonido': 'transición del track' if pat.startswith('EF') else 'compás entero del track', 'parecido': round(ve['parecido'] * 100), 'muestra': True}
                 for i in escs: esc[i].append(kk)
             con_bucles.add(pista_)
+            if rol_ == 'voz':
+                try: BANCO_X.extend(frases_voz(pistas[pista_], ESTEREO.get(pista_), ve['t'], segs, nom, base, enc, enc2))
+                except Exception as e_:
+                    if os.environ.get('TRADUCTOR_DEBUG'): print('[debug] frases de voz', e_, flush=True)
             if rol_ in ('bajo', 'linea', 'voz'):
                 cands = [i for i, pl in ve['escenas'].items() if pl['P'] >= 2 and segs[i][1] - segs[i][0] >= 4]
                 if cands:
@@ -1269,7 +1258,7 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
                         fd = np.minimum(1, np.minimum(qf / (.006 * SR), (nf_ - qf) / (.014 * SR))); xf = xf * fd
                         xsf = np.array(ESTEREO[pista_][:, b0:b1], dtype=np.float32) * fd if pista_ in ESTEREO and ESTEREO[pista_].shape[1] >= b1 else None
                         pkf = (np.max(np.abs(xsf)) if xsf is not None else np.max(np.abs(xf))) + 1e-9
-                        nvf = {'id': 's' + base + clave + 'f2', 'n': nomb + ' · 2 COMPASES', 'b': enc(ES.para_lienzo(xf / pkf * .9)), 'c': 1, 'r': 44100, 'f0': 0, 'k': 'compas', 'nb': 2, 'bpm': round(480 / (z - a), 3)}
+                        nvf = {'id': 's' + base + clave + 'f2', 'n': nomb + ' ×2 · ' + nom[i], 'esc': i, 'b': enc(ES.para_lienzo(xf / pkf * .9)), 'c': 1, 'r': 44100, 'f0': 0, 'k': 'compas', 'nb': 2, 'bpm': round(480 / (z - a), 3)}
                         if xsf is not None: nvf.update(b=enc2(xsf[0] / pkf * .9, xsf[1] / pkf * .9), s=2)
                         BANCO_X.append(nvf)
             DIAG.setdefault('vueltas', {})[pista_] = {'sonidos': len(sids), 'figuras': len(orden), 'transiciones': sum(1 for p_ in ve['escenas'].values() if p_['fin'] is not None)}
@@ -1394,11 +1383,6 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
     except Exception as e:
         aviso('no pude escuchar la traducción (' + type(e).__name__ + ')', 93)
 
-    if False:
-        uso = collections.Counter(k for e in esc for k in e)
-        quedan = set(sorted(figs, key=lambda k: -uso[k])[:MAXF])
-        figs = {k: v for k, v in figs.items() if k in quedan}
-        esc = [[k for k in e if k in quedan] for e in esc]
     usados = {f[10] for f in figs.values() if f[0] == 'tuvoz' and len(f) > 10}
     extra = {}
     for n_ in BANCO_X + nuevos:   # BANCO 2: golpes y compases del track que la canción no usa, para escucharlos y elegir en el Lienzo
@@ -1412,6 +1396,9 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
     for f_ in figs.values():
         if f_[0] == 'tuvoz' and len(f_) > 10 and f_[10] in cambio: f_[10] = cambio[f_[10]]
     etiquetar(nuevos, nombre)
+    try: afinar_banco(nuevos, figs, meta, nom)
+    except Exception as e_:
+        if os.environ.get('TRADUCTOR_DEBUG'): print('[debug] afinar banco', e_, flush=True)
 
     # suelo: el más parecido en tempo y swing
     sw = float(np.clip(np.mean(sw_tot) if sw_tot else 0, 0, .4))
@@ -1430,7 +1417,7 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
     # diagnóstico: lo que midió, para revisar con datos reales (el Lienzo lo ignora)
     try:
         st0 = float(np.median(np.diff(steps)))
-        DIAG.update(version='1.14', tempo=round(float(tempo), 2), duracion=round(dur, 1), tono=NOMBRES_ES[pc] + (' mayor' if mayor else ' menor'),
+        DIAG.update(version='2.0', tempo=round(float(tempo), 2), duracion=round(dur, 1), tono=NOMBRES_ES[pc] + (' mayor' if mayor else ' menor'),
                     parecido=parecido_total, compases=len(barras), paso_s=round(st0, 4))
         dd = {}
         for kk, m in meta.items():
