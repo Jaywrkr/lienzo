@@ -60,6 +60,11 @@
 - `texturas`: 1 o 2 grupos de escenas por la pista de música; el segundo grupo lleva figuras `lm`..`lm4`.
 - `secciones` usa también graves medios y brillo de la pista de música.
 
+## v126 + Traductor 1.12 (4 dic 2026)
+- Lienzo: en modo track, `gFull` (×2) → `tLim` (DynamicsCompressor −9 dB, ratio 20, ataque 2 ms) → `tMk` (×1.15) → `safe`. Ya no pasa por el shaper `fin` (saturaba con 2.2). Medido: rms −8.8 dB (original −9.3), graves ±1 dB, sin pasar el tramo lineal de `safe`.
+- Traductor: bajo como vueltas (`bj`, pista `bajo`, hasta 4 compases, 8 sonidos) que reemplazan b/b2/b3; `frase_bajo` se sigue midiendo (autoprueba). Las vueltas entran donde la pista tiene ≥12% de su energía máxima. Piso de volumen .03 (antes .2: la voz sonaba fuerte). Mapa: fila vacía si la canción no tiene esa pista.
+- This Could Be grabado en el Lienzo real: parecido 71 (antes 60), escena SUBIDA 47 es la más floja; medios +3 dB en los grooves, agudos −3 dB (pistas de prueba a 22 kHz).
+
 ## v125 + Traductor 1.11 (4 dic 2026)
 - Lienzo: patrones con prefijo `E:` (filas desde el inicio de la escena), `EF:` (solo el último compás de la escena) y `EN:` (todos menos el último). Figuras crudo (recortes del track): sin fusión/cables/tejido/reglas con vecinas, sin highpass 150 Hz (10 Hz), sin reverb de borde, sin fantasma/humano/swing; no cuentan para `mg`. `__mb.track(on)` empuja 2.2/KS al limitador. `window.__lienzo.grabaPCM(on)` graba la salida (pruebas). MAXS 800.
 - Traductor: `vueltas_escenas` (compases por escena, P 1/2/4/8, compás de transición, sonidos compartidos), tope MAXF por escena, `ajustar_familias` por energía, `DIAG['mapa']` (familia × escena) y la sección QUÉ TAN CERCA en la web.
