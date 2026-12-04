@@ -1185,10 +1185,10 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
         E['bateria_arriba'] = [rms(pistas['bateria_arriba'][int(barras[a] * SR):int((barras[b] if b < len(barras) else dur) * SR)]) for a, b in segs]
         total_energia['bateria_arriba'] = max(max(E['bateria_arriba']), 1e-9)
     # (clave, rol, pista, vueltas de hasta, sonidos como máximo, nombre, x, y)
-    for clave, rol_, pista_, tope, cupo, nomb, px, py in (('bt', 'arriba', 'bateria_arriba', 2, 7, 'BATERÍA', .62, .02), ('ln', 'linea', 'resto', 4, 16, 'MÚSICA', -.3, -.48), ('vz', 'voz', 'voz', 4, 12, 'VOZ', .5, -.68)):
+    for clave, rol_, pista_, tope, cupo, nomb, px, py in (('bt', 'arriba', 'bateria_arriba', 2, 7, 'BATERÍA', .62, .02), ('bj', 'bajo', 'bajo', 4, 8, 'BAJO', -.06, .72), ('ln', 'linea', 'resto', 4, 16, 'MÚSICA', -.3, -.48), ('vz', 'voz', 'voz', 4, 12, 'VOZ', .5, -.68)):
         try:
             if pista_ not in pistas or metodo == 'filtros' or rms(pistas[pista_]) < .025 * (rms(y) + 1e-9): continue
-            secs_ = [i for i in range(len(segs)) if E[pista_][i] >= .2 * total_energia[pista_]]
+            secs_ = [i for i in range(len(segs)) if E[pista_][i] >= .12 * total_energia[pista_]]
             if not secs_: continue
             ve = vueltas_escenas(pistas[pista_], steps, fase, segs, secs_, tope, cupo)
             if os.environ.get('TRADUCTOR_DEBUG'): print('[debug] vueltas por escena', pista_, ve and (len(ve['sonidos']), {i: (p_['P'], p_['filas'], p_['fin']) for i, p_ in ve['escenas'].items()}), flush=True)
@@ -1217,7 +1217,7 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
             for k in ks:
                 figs.pop(k, None); meta.pop(k, None); muestras.pop(k, None); elegidos.pop(k, None); esc = [[q for q in e if q != k] for e in esc]
             pref = 's' + base + clave
-            nuevos = [n for n in nuevos if not (n['id'].startswith(pref) or (clave == 'ln' and n['id'].startswith('s' + base + 'l')))]
+            nuevos = [n for n in nuevos if not (n['id'].startswith(pref) or (clave == 'ln' and n['id'].startswith('s' + base + 'l')) or (clave == 'bj' and n['id'] in ('s' + base + 'b', 's' + base + 'b2', 's' + base + 'b3')))]
             # figuras: una por (sonido, dibujo de vueltas, transición); la misma combinación en varias escenas es la misma figura
             combos = {}; usados = set()
             for i, pl in sorted(ve['escenas'].items()):
@@ -1340,6 +1340,7 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
                     ks_ = [k for k in partes if meta.get(k, {}).get('rol') in roles and k in gan]
                     fila_ = []
                     mz = sum(partes[k] * gan[k] for k in ks_) if ks_ else np.zeros_like(y)
+                    if rms(pistas[pf]) < .03 * (rms(y) + 1e-9): mapa[pf] = [None] * len(segs); continue   # la canción no la tiene
                     for i in range(len(segs)):
                         a_ = int(barras[segs[i][0]] * SR); b_ = int((barras[segs[i][1]] if segs[i][1] < len(barras) else dur) * SR)
                         if rms(pistas[pf][a_:b_]) < .12 * (rms(pistas[pf]) + 1e-9): fila_.append(None); continue   # aquí casi no suena
@@ -1351,7 +1352,7 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
             gmax = max(gan.values()) if gan else 0
             if gmax > 0:
                 for kk, g in gan.items():   # el Lienzo: ganancia = vol^1.5 → vol = ganancia^(2/3)
-                    figs[kk][4] = round(float(np.clip((g / gmax) ** (2 / 3), .2, 1.6)), 2)
+                    figs[kk][4] = round(float(np.clip((g / gmax) ** (2 / 3), .03, 1.6)), 3)   # sin piso alto: una voz muy baja en el track queda baja en el Lienzo
             del partes
     except Exception as e:
         aviso('no pude escuchar la traducción (' + type(e).__name__ + ')', 93)
@@ -1388,7 +1389,7 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
     # diagnóstico: lo que midió, para revisar con datos reales (el Lienzo lo ignora)
     try:
         st0 = float(np.median(np.diff(steps)))
-        DIAG.update(version='1.11', tempo=round(float(tempo), 2), duracion=round(dur, 1), tono=NOMBRES_ES[pc] + (' mayor' if mayor else ' menor'),
+        DIAG.update(version='1.12', tempo=round(float(tempo), 2), duracion=round(dur, 1), tono=NOMBRES_ES[pc] + (' mayor' if mayor else ' menor'),
                     parecido=parecido_total, compases=len(barras), paso_s=round(st0, 4))
         dd = {}
         for kk, m in meta.items():
