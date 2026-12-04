@@ -95,8 +95,10 @@ def correr(aviso=lambda m, p=None: None):
     for i in res['instrumentos']:
         meta = diag.get('instrumentos', {}).get(i['k'], {})
         por_rol.setdefault(meta.get('rol'), []).append(i)
+    det = diag.get('pasos_detectados') or {}
     def pasos_de(rol):
         fs = por_rol.get(rol) or []
+        if not fs and rol in det: return _primera_vuelta(det[rol])   # la batería va como compases enteros: se revisa lo que detectó
         if not fs: return None
         f = max(fs, key=lambda q: q['escenas'])
         return _primera_vuelta(f['pasos'])
@@ -105,7 +107,7 @@ def correr(aviso=lambda m, p=None: None):
         if p is None: chk(nombre, False, 'no lo encontró'); continue
         got = sorted(p)
         extra = ''
-        if got != esperado:   # para revisar: en cuántos compases sonó cada paso
+        if got != esperado and por_rol.get(rol):   # para revisar: en cuántos compases sonó cada paso
             fs = por_rol.get(rol) or []; f = max(fs, key=lambda q: q['escenas'])
             gp = diag.get('instrumentos', {}).get(f['k'], {}).get('golpes_por_paso') or []
             extra = ' · sonó en ' + ' '.join(f'{k}:{v:g}' for k, v in enumerate(gp) if v)

@@ -59,3 +59,11 @@
 - `ES.ajustar_familias`: ganancia de cada recorte contra su pista (bateria por bandas, solo donde suena).
 - `texturas`: 1 o 2 grupos de escenas por la pista de música; el segundo grupo lleva figuras `lm`..`lm4`.
 - `secciones` usa también graves medios y brillo de la pista de música.
+
+## v124 + Traductor 1.10 (3 dic 2026)
+- Estéreo: sonido con `s: 2` = int16 intercalado L R (a 44.1 kHz). `vozDec2`, `SMPR[id]`, `setMic(a, f0, crudo, der)` → `MICR` en el motor. Tope de importación 1.2 M caracteres.
+- Máster: con ≥3 recortes del track sonando, `__mb.hi(.4)` y `__mb.fin(1.25)` (`window.__mbModo = 'track'`); si no, los de siempre (1.6 / .6).
+- MAXF 20 en Lienzo y Traductor. `lzSnap` guarda como mucho 600 mil caracteres de recortes `c`.
+- Traductor: `bateria_arriba` = batería con pasa-altos 150 Hz como compases (`bt`, `bu`); reemplaza clap/hats/perc (sus pasos quedan en `diagnostico.pasos_detectados`, la autoprueba los usa). El kick queda con pasa-bajos 150 Hz.
+- `secciones`: los pedazos de menos de 8 compases se juntan primero.
+- `ultima/` ahora guarda las pistas en estéreo.

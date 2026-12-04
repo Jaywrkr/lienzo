@@ -109,7 +109,7 @@
 const $ = (id) => document.getElementById(id);
 let elegido = null, tid = null, ocupado = false;
 const NOMBRE = { ktechno: 'KICK', khouse: 'KICK', palmada: 'CLAP', tr909: 'HATS', rimshot: 'PERC', tuvoz: 'SONIDO NUEVO', voz: 'VOZ', pad: 'PAD', drone: 'DRONE', riser: 'SUBIDA', impacto: 'IMPACTO' };
-const ROL = { k: 'KICK', cl: 'CLAP', ch: 'HATS', pc: 'PERC', b: 'BAJO', ln: 'LÍNEA', lm: 'GROOVE', vz: 'VOZ', pd: 'PAD', dr: 'DRONE', rs: 'SUBIDA', im: 'IMPACTO' };
+const ROL = { k: 'KICK', cl: 'CLAP', ch: 'HATS', pc: 'PERC', b: 'BAJO', ln: 'LÍNEA', lm: 'GROOVE', bt: 'BATERÍA', bu: 'BATERÍA B', vz: 'VOZ', pd: 'PAD', dr: 'DRONE', rs: 'SUBIDA', im: 'IMPACTO' };
 
 fetch('/salud').then((r) => r.json()).then((s) => {
   $('estado').innerHTML = 'SEPARAR INSTRUMENTOS: ' + (s.demucs ? '<b>DEMUCS</b>' : '<b class="no">FILTROS (instala Demucs para más precisión)</b>') +

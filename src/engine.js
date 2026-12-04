@@ -1923,7 +1923,7 @@ BANK.didgeridoo = xvar([['respira', {}], ['rápido', { wah: 6 }], ['lento', { wa
 BANK.tinwhistle = xvar([['silbato', {}], ['con aire', { breath: .4 }], ['largo', { len: 1 }], ['agudo', { root: 91 }], ['grave', { root: 79 }]]);
 BANK.bodhran = pvar([['grave', .8], ['medio', 1], ['agudo', 1.3], ['seco', 1.1]]);
 /* ===== TU VOZ: 2 s del micrófono convertidos en instrumento ===== */
-let MIC = null, MICF0 = 0, MICPH = null;
+let MIC = null, MICF0 = 0, MICPH = null, MICR = null;
 function micF0(a) { // tono de la voz (autocorrelación en la parte más fuerte); 0 si no tiene tono claro
   const W = 2048; if (a.length < W * 2) return 0; let bi = 0, be = 0;
   for (let i = 0; i + W < a.length; i += 512) { let e = 0; for (let k = 0; k < W; k += 4) e += a[i + k] * a[i + k]; if (e > be) { be = e; bi = i; } }
@@ -1933,7 +1933,7 @@ function micF0(a) { // tono de la voz (autocorrelación en la parte más fuerte)
   return bv > .45 ? SR / bl : 0;
 }
 let MICRAW = false; // muestra recortada de un track: suena tal cual (sin filtro de graves, largo real) y se afina solo si trae tono
-function setMic(a, f0, crudo) { MIC = a && a.length > (crudo ? 200 : 2000) ? a : null; MICRAW = !!(MIC && crudo); MICF0 = MIC ? (typeof f0 === 'number' ? f0 : micF0(MIC)) : 0; return MICF0; }
+function setMic(a, f0, crudo, der) { MIC = a && a.length > (crudo ? 200 : 2000) ? a : null; MICRAW = !!(MIC && crudo); MICR = MICRAW && der && der.length === MIC.length ? der : null; MICF0 = MIC ? (typeof f0 === 'number' ? f0 : micF0(MIC)) : 0; return MICF0; }
 function micSrc() { if (MIC) return MIC; if (!MICPH) { MICPH = renderWith('speak', BANK.speak[0][1]).L.slice(); MICF0 = 0; } return MICPH; }
 function vzRatio(p) { const t = mf(p.root || 57); if (MIC && MICF0) { let r = t / MICF0; while (r > 1.42) r /= 2; while (r < .707) r *= 2; return r; } return Math.pow(2, ((p.root || 57) - 57) / 12); }
 function vzRead(src, pos) { const i = pos | 0; if (i < 0 || i + 1 >= src.length) return 0; const f = pos - i; return src[i] + (src[i + 1] - src[i]) * f; }
@@ -1961,7 +1961,7 @@ function tuvoz(p) {
   }
   if (MICRAW && (modo === 'nota' || modo === 'corte' || modo === 'reves')) { const r2 = MICF0 ? rt : 1, n = Math.max(200, Math.min(Math.floor(src.length / r2), Math.floor(SR * (modo === 'corte' ? .16 : 3)))), L = new Float32Array(n), fo = modo === 'corte' ? 900 : 600;
     for (let i = 0; i < n; i++) L[i] = vzRead(src, (modo === 'reves' ? n - 1 - i : i) * r2) * Math.min(1, i / 24, (n - i) / fo) * (modo === 'reves' ? Math.pow(i / n, 1.6) : 1);
-    const R = L.slice(); return post(L, R, p); }
+    let R = L.slice(); if (MICR) { R = new Float32Array(n); for (let i = 0; i < n; i++) R[i] = vzRead(MICR, (modo === 'reves' ? n - 1 - i : i) * r2) * Math.min(1, i / 24, (n - i) / fo) * (modo === 'reves' ? Math.pow(i / n, 1.6) : 1); } return post(L, R, p); }
   const dur = modo === 'corte' ? .16 : (p.len || .9), n = Math.max(400, Math.min(Math.floor(src.length / rt), Math.floor(SR * dur))), L = new Float32Array(n);
   const h = hp1(90);
   for (let i = 0; i < n; i++) {
