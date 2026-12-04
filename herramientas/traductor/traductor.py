@@ -635,6 +635,22 @@ def vueltas_escenas(pista, steps, fase, segs, secs, tope=4, cupo=8, fin_ok=True)
     return {'sonidos': sonidos, 'escenas': plan, 'parecido': round(float(np.mean(sims)) if sims else 0, 2), 't': (lambda b: (t_bar(b), t_bar(b + 1)))}
 
 
+def etiquetar(nuevos, nombre):
+    """para el BANCO 2 del Lienzo: de qué canción viene cada sonido, si es golpe o compás, qué es, y un nombre corto (sin la canción)"""
+    u = nombre.upper(); notas = 0; vistos = collections.Counter()
+    ROL = (('KICK', 'kick'), ('CLAP', 'clap'), ('HATS', 'hats'), ('PERC', 'perc'), ('BATERÍA', 'bateria'), ('BAJO', 'bajo'), ('MÚSICA', 'musica'), ('LÍNEA', 'musica'), ('VOZ', 'voz'))
+    for n_ in nuevos:
+        nm = str(n_.get('n', 'SONIDO'))
+        for L in range(len(u), 0, -1):
+            if nm.endswith(' ' + u[:L]): nm = nm[:-(L + 1)]; break
+        n_['k'] = n_.get('k', 'golpe'); n_['o'] = u[:30]
+        n_['rol'] = next((r for p, r in ROL if nm.startswith(p)), '')
+        if n_['rol'] == 'bajo' and n_['k'] == 'golpe' and not nm.startswith('BAJO ') : notas += 1; nm = 'NOTA DE BAJO ' + str(notas)
+        if nm.startswith('LÍNEA') and n_['k'] == 'golpe': nm = 'NOTA DE MÚSICA'
+        if nm == 'KICK' and n_['k'] == 'golpe' and any(q.get('n') == 'KICK ENTERO' for q in nuevos): nm = 'KICK GRAVE'
+        vistos[nm] += 1; n_['n'] = (nm if vistos[nm] == 1 else nm + ' ' + str(vistos[nm]))[:20]
+
+
 def notas_pasos(steps, fase, segs, secs, base, notas=None, curva=None):
     """nota (midi) de cada paso: la que más se repite en ese paso a lo largo de los compases"""
     st_ = np.median(np.diff(steps)); por = {k: [] for k in base}
@@ -1101,6 +1117,7 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
         largos = [min(n[1] - n[0], .6) if rol == 'bajo' else min(n[1] - n[0], .9, next((q - n[0] - .005 for q in sig if q > n[0] + .05), .9)) for n in sel]
         x, cons = ES.recorte(pistas[pista_de[rol]], [n[0] for n in sel], largos, [n[3] for n in sel])
         return x, (ES.f0_de(x) if x is not None else 0), cons
+    BANCO_BR = []
     for kk, m in list(meta.items()):
         if kk not in figs or m['rol'] == 'voz': continue
         try:
@@ -1118,10 +1135,12 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
         par_c = elegidos.get(kk, {}).get('parecido') or 0
         if os.environ.get("TRADUCTOR_DEBUG"): print("[debug] recorte", kk, "constancia", round(cons, 2), "parecido recorte", par_s, "lienzo", par_c, "largo", round(len(x) / SR, 2), flush=True)
         DIAG.setdefault('recortes', {})[kk] = {'constancia': round(float(cons), 2), 'largo': round(len(x) / SR, 2)}
-        if cons < (.3 if m['rol'] == 'kick' else .55): continue   # los golpes no se parecen entre sí: el recorte trae mucho de otros instrumentos → queda el sonido del Lienzo (el kick se mide en sus graves: casi siempre sirve)
+        nom_rol = {'kick': 'KICK', 'clap': 'CLAP', 'hats': 'HATS', 'perc': 'PERC', 'bajo': 'BAJO', 'linea': 'LÍNEA'}.get(m['rol'], kk.upper()) + ('2' if kk.endswith('2') else '')
+        if cons < (.3 if m['rol'] == 'kick' else .55):
+            if cons >= .35: BANCO_BR.append({'id': 's' + base + kk[:3], 'n': (nom_rol + ' ' + nombre.upper())[:20], 'b': enc(ES.para_lienzo(x)), 'c': 1, 'r': 44100, 'f0': round(float(f0), 2)})   # no sirve para la canción, pero se puede escuchar en el BANCO 2
+            continue   # los golpes no se parecen entre sí: el recorte trae mucho de otros instrumentos → queda el sonido del Lienzo (el kick se mide en sus graves: casi siempre sirve)
         sid = 's' + base + kk[:3]
         nuevos = [n for n in nuevos if n['id'] != sid]
-        nom_rol = {'kick': 'KICK', 'clap': 'CLAP', 'hats': 'HATS', 'perc': 'PERC', 'bajo': 'BAJO', 'linea': 'LÍNEA'}.get(m['rol'], kk.upper()) + ('2' if kk.endswith('2') else '')
         nuevos.append({'id': sid, 'n': (nom_rol + ' ' + nombre.upper())[:20], 'b': enc(ES.para_lienzo(x)), 'c': 1, 'r': 44100, 'f0': round(float(f0), 2)})
         figs[kk] = figs[kk][:10] + [''] * (10 - len(figs[kk][:10])) + [sid]
         figs[kk][0], figs[kk][1] = 'tuvoz', 0
@@ -1178,6 +1197,7 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
         if os.environ.get('TRADUCTOR_DEBUG'): import traceback; traceback.print_exc()
     # melodía/acordes y voz: si la pista va en vueltas, cada vuelta es un compás real del track, entero (suena tal cual)
     con_bucles = set()
+    BANCO_X = list(BANCO_BR)   # recortes del track que la canción ya no usa: igual viajan, para el BANCO 2 del Lienzo
     CRUCE = 150   # Hz: debajo, el kick golpe a golpe; encima, la batería entera tal cual (hats, clap, percusión, con su swing)
     if metodo != 'filtros' and 'bateria' in pistas:
         pistas['bateria_arriba'] = sosfiltfilt(butter(4, CRUCE, 'highpass', fs=SR, output='sos'), pistas['bateria'])
@@ -1202,7 +1222,7 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
                 pk = (np.max(np.abs(xs)) if xs is not None else np.max(np.abs(x))) + 1e-9
                 x = x / pk * .9; xs = xs / pk * .9 if xs is not None else None
                 sid = 's' + base + clave + str(qi)
-                nv = {'id': sid, 'n': (nomb + ' ' + str(qi + 1) + ' ' + nombre.upper())[:20], 'b': enc(ES.para_lienzo(x)), 'c': 1, 'r': 44100, 'f0': 0}
+                nv = {'id': sid, 'n': (nomb + ' ' + str(qi + 1) + ' ' + nombre.upper())[:20], 'b': enc(ES.para_lienzo(x)), 'c': 1, 'r': 44100, 'f0': 0, 'k': 'compas'}
                 if xs is not None: nv.update(b=enc2(xs[0], xs[1]), s=2)
                 sids.append((sid, nv, x))
             ks = [k for k in figs if meta.get(k, {}).get('rol') == rol_ or (rol_ == 'arriba' and meta.get(k, {}).get('rol') in ('clap', 'hats', 'perc'))]
@@ -1210,6 +1230,7 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
             if rol_ == 'arriba':   # la batería entera reemplaza al clap, los hats y la percusión golpe a golpe; el kick queda solo con su cuerpo
                 DIAG['pasos_detectados'] = {meta[k]['rol']: figs[k][7] for k in ks if k in meta}
                 if 'k' in muestras and len(figs.get('k', [])) > 10:
+                    BANCO_X.append({'id': 's' + base + 'kf', 'n': 'KICK ENTERO', 'b': enc(ES.para_lienzo(muestras['k'][0])), 'c': 1, 'r': 44100, 'f0': 0})
                     xk = sosfiltfilt(butter(4, CRUCE, 'lowpass', fs=SR, output='sos'), muestras['k'][0]); xk = xk / (np.max(np.abs(xk)) + 1e-9) * .9
                     muestras['k'][0] = xk
                     for n_ in nuevos:
@@ -1217,7 +1238,9 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
             for k in ks:
                 figs.pop(k, None); meta.pop(k, None); muestras.pop(k, None); elegidos.pop(k, None); esc = [[q for q in e if q != k] for e in esc]
             pref = 's' + base + clave
-            nuevos = [n for n in nuevos if not (n['id'].startswith(pref) or (clave == 'ln' and n['id'].startswith('s' + base + 'l')) or (clave == 'bj' and n['id'] in ('s' + base + 'b', 's' + base + 'b2', 's' + base + 'b3')))]
+            fuera = lambda n: (clave == 'ln' and n['id'].startswith('s' + base + 'l')) or (clave == 'bj' and n['id'] in ('s' + base + 'b', 's' + base + 'b2', 's' + base + 'b3'))
+            BANCO_X += [n for n in nuevos if fuera(n)]
+            nuevos = [n for n in nuevos if not (n['id'].startswith(pref) or fuera(n))]
             # figuras: una por (sonido, dibujo de vueltas, transición); la misma combinación en varias escenas es la misma figura
             combos = {}; usados = set()
             for i, pl in sorted(ve['escenas'].items()):
@@ -1363,7 +1386,10 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
         figs = {k: v for k, v in figs.items() if k in quedan}
         esc = [[k for k in e if k in quedan] for e in esc]
     usados = {f[10] for f in figs.values() if f[0] == 'tuvoz' and len(f) > 10}
-    nuevos = [n for n in nuevos if n['id'] in usados]
+    extra = {}
+    for n_ in BANCO_X + nuevos:   # BANCO 2: golpes y compases del track que la canción no usa, para escucharlos y elegir en el Lienzo
+        if n_.get('c') and n_['id'] not in usados and n_['id'] not in extra: extra[n_['id']] = n_
+    nuevos = [n for n in nuevos if n['id'] in usados] + list(extra.values())
     import hashlib
     cambio = {}
     for n_ in nuevos:
@@ -1371,6 +1397,7 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
         nid = ('s' + base[:7] + n_['id'][len('s' + base):][:3] + h3)[:15]; cambio[n_['id']] = nid; n_['id'] = nid
     for f_ in figs.values():
         if f_[0] == 'tuvoz' and len(f_) > 10 and f_[10] in cambio: f_[10] = cambio[f_[10]]
+    etiquetar(nuevos, nombre)
 
     # suelo: el más parecido en tempo y swing
     sw = float(np.clip(np.mean(sw_tot) if sw_tot else 0, 0, .4))
@@ -1389,7 +1416,7 @@ def traducir(ruta, nombre=None, aviso=nada, archivo=None):
     # diagnóstico: lo que midió, para revisar con datos reales (el Lienzo lo ignora)
     try:
         st0 = float(np.median(np.diff(steps)))
-        DIAG.update(version='1.12', tempo=round(float(tempo), 2), duracion=round(dur, 1), tono=NOMBRES_ES[pc] + (' mayor' if mayor else ' menor'),
+        DIAG.update(version='1.13', tempo=round(float(tempo), 2), duracion=round(dur, 1), tono=NOMBRES_ES[pc] + (' mayor' if mayor else ' menor'),
                     parecido=parecido_total, compases=len(barras), paso_s=round(st0, 4))
         dd = {}
         for kk, m in meta.items():
